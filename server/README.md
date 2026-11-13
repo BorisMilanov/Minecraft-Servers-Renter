@@ -1,0 +1,60 @@
+# FunMov API
+
+Express, SQLite и JWT за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Vanilla Java инстанция през MCSManager на Debian `192.168.0.140`.
+
+## Локална разработка
+
+От корена на проекта в PowerShell:
+
+```powershell
+Copy-Item server/.env.example server/.env
+npm.cmd --prefix server install
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Запиши генерираната стойност в `JWT_SECRET` в `server/.env`. Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` в отделни терминали. Vite препраща `/api` към `127.0.0.1:3000`. Локално можеш да провериш регистрацията, входа и изхода с `MINECRAFT_ENABLED=false`.
+
+## Пускане на Debian
+
+Копирай целия проект на `192.168.0.140`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.
+
+MCSManager монтира работната директория на всяка инстанция в `/data` на игровия контейнер. Ако daemon работи в контейнер, настрой `MCSM_DOCKER_WORKSPACE_PATH` според пътя към `InstanceData` на Debian хоста. Ако стара FunMov инстанция връща `Duplicate mount point: /data`, повторният опит премахва старото допълнително монтиране при разпозната грешка. Старите директории остават на диска.
+
+```bash
+cp server/.env.example server/.env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npm --prefix server install
+npm --prefix client install
+npm --prefix client run build
+```
+
+Попълни `JWT_SECRET`, `MCSM_API_KEY` и `MCSM_DAEMON_ID` в `server/.env`, после задай `MINECRAFT_ENABLED=true` и `MINECRAFT_PROVIDER=mcsmanager`. Остави `MCSM_URL=http://127.0.0.1:23333`, ако панелът и Express са на една машина. Порталът стартира с `npm --prefix server start` и Express сервира готовия React build. За публичен HTTPS зад Nginx на същата машина остави `HOST=127.0.0.1`, включи `SECURE_COOKIE=true` и насочи Nginx към `127.0.0.1:3000`. Включи `TRUST_PROXY=true` само при един доверен reverse proxy, който презаписва `X-Forwarded-For`. Пази `server/.env`, `server/data` и директорията със световете при обновяване.
+
+## Адреси на сървърите
+
+### Тест през локалната мрежа
+
+На Debian провери, че интерфейсът има адрес `192.168.0.140` с `ip -4 -br addr` и че MCSManager вижда Docker на избрания daemon. След настройването на ключовете добави в `server/.env`:
+
+```dotenv
+HOST=192.168.0.140
+PORT=3000
+SECURE_COOKIE=false
+MINECRAFT_ENABLED=true
+GAME_HOST=192.168.0.140
+GAME_ADDRESS_MODE=ip
+```
+
+Това е настройка за HTTP тест в доверената LAN. Остави Cloudflare променливите празни за директни LAN адреси. Ако има firewall, разреши TCP `3000` и `25566–25570` от локалната мрежа. Не пренасочвай API порт `3000` от интернет.
+
+Стартирай API на Debian с `npm --prefix server start`. Ако си изградил React на Debian, отвори `http://192.168.0.140:3000`. За разработка от Windows стартирай `npm.cmd --prefix client run dev:lan` от корена и отвори адреса, който Vite показва. Регистрацията, входът и Minecraft заявките използват една и съща SQLite база на Debian.
+
+Отвори **Моят акаунт → Моят Minecraft сървър**, въведи име, приеми EULA и избери **Създай сървър**. След първото зареждане въведи показания адрес, например `192.168.0.140:25566`, в **Minecraft Java → Multiplayer → Direct Connection**. Използвай версията, показана в акаунта.
+
+### Публични адреси
+
+Портовете по подразбиране са TCP `25566–25570`. Резервирай диапазона за FunMov и го пренасочи на ER605 към същите портове на `192.168.0.140` за достъп отвън. За LAN порталът показва адрес като `192.168.0.140:25566`.
+
+За адреси като `game.funmov.uk` задай `GAME_ADDRESS_MODE=domain`, създай Cloudflare DNS-only A запис `mc-node.funmov.uk` към публичния IPv4 на рутера и попълни `CF_ZONE_ID` и `CF_DNS_TOKEN` с DNS Edit за `funmov.uk`. API добавя SRV запис с порта на всеки сървър. Играчът въвежда само `game.funmov.uk` в Java Edition. При локална връзка през публичното име е нужен NAT loopback или локален DNS за `mc-node.funmov.uk`.
+
+Всеки акаунт има един безплатен сървър с лимит на контейнера 2 GB и до 8 играчи. Първото зареждане може да отнеме няколко минути. Повторният опит търси съществуващата MCSManager инстанция по уникалното ѝ име. Провери конзолата ѝ в MCSManager при проблем. Съществуващите заявки от старата Docker интеграция запазват своя provider и не се импортират автоматично в панела.
