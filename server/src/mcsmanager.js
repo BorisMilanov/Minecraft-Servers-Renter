@@ -41,15 +41,15 @@ export function createMcsManager(env, request) {
         eventTask: { autoStart: true },
         pingConfig: { ip: '127.0.0.1', port, type: 1 },
         docker: {
-          image: 'itzg/minecraft-server:java21',
+          image: 'itzg/minecraft-server:java25',
           containerName: `funmov-${id}`,
           workingDir: '/data', changeWorkdir: true, networkMode: 'bridge',
-          memory: 2048, memorySwap: 2048, cpuUsage: 100, privileged: false,
+          memory: 4096, memorySwap: 4096, cpuUsage: 100, privileged: false,
           ports: [`${port}:25565/tcp`],
           // MCSManager mounts the instance workspace at docker.workingDir.
           extraVolumes: [],
-          env: ['TYPE=VANILLA', `VERSION=${version}`, 'EULA=TRUE', 'ONLINE_MODE=TRUE',
-            'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', 'MAX_MEMORY=1536M', 'MAX_PLAYERS=8',
+          env: ['TYPE=PAPER', `VERSION=${version}`, 'EULA=TRUE', 'ONLINE_MODE=TRUE',
+            'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', 'MAX_MEMORY=3584M', 'MAX_PLAYERS=8',
             'VIEW_DISTANCE=6', 'SIMULATION_DISTANCE=4'],
         },
       });

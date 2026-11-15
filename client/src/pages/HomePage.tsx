@@ -1,21 +1,25 @@
+import { useLanguage } from '../language';
 export function HomePage({ signedIn }: { signedIn: boolean }) {
+  const { t } = useLanguage();
   return <main className="home">
     <section className="hero">
       <p className="eyebrow">Minecraft Java Edition</p>
-      <h1>Твоят свят.<br /><em>Твоите правила.</em></h1>
-      <p className="intro">Играй с приятели в локалната мрежа на собствен Minecraft сървър с 2 GB RAM.</p>
-      <a className="button" href="#plan">Виж безплатния план ↓</a>
+      <h1>Paper <em>{t("сървър")}</em></h1>
+      <p className="intro">{t("Създай безплатен Minecraft сървър с Paper и играй с приятели в локалната мрежа.")}</p>
+      <a className="button" href="#plan">{t("Виж безплатния план ↓")}</a>
     </section>
+    <div className="hero-art" aria-hidden="true" />
     <section id="plan" className="card plan" aria-labelledby="plan-title">
-      <p className="eyebrow">Хостинг план</p>
-      <h2 id="plan-title">Minecraft · 2 GB</h2>
-      <p className="price">Безплатно</p>
+      <p className="eyebrow">{t("Хостинг план")}</p>
+      <h2 id="plan-title">PaperMC · 4 GB</h2>
+      <p className="price">{t("Безплатно")}</p>
       <ul>
-        <li>2 GB RAM</li>
-        <li>Minecraft Java Edition</li>
-        <li>Директна връзка по IP и порт</li>
+        <li>4 GB RAM</li>
+        <li>Minecraft 26.3 · Java 25</li>
+        <li>{t("Поддръжка на Paper плъгини")}</li>
+        <li>{t("Директна връзка по IP и порт")}</li>
       </ul>
-      <a className="button" href={signedIn ? '/account' : '/register'}>{signedIn ? 'Моят акаунт' : 'Създай акаунт'}</a>
+      <a className="button" href={signedIn ? '/account' : '/register'}>{signedIn ? t("Моят акаунт") : t("Създай акаунт")}</a>
     </section>
   </main>;
 }

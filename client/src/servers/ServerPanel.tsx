@@ -1,3 +1,4 @@
+import { useLanguage } from '../language';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Dashboard = {
@@ -18,6 +19,7 @@ async function servers(path = '', body?: object): Promise<Dashboard> {
 }
 
 export function ServerPanel() {
+  const { t } = useLanguage();
   const [data, setData] = useState<Dashboard>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -57,31 +59,34 @@ export function ServerPanel() {
   }
 
   return <section className="card server-panel" aria-labelledby="server-title">
-    <h2 id="server-title">{data?.game ? 'Моят Minecraft сървър' : 'Създай Minecraft сървър'}</h2>
-    <p>Minecraft Java {data?.version} · 2 GB RAM · Безплатно</p>
+    <h2 id="server-title">{data?.game ? t("Моят Minecraft сървър") : t("Създай Paper сървър")}</h2>
+    {data && !data.game && <p>PaperMC {data.version} · Java 25 · 4 GB RAM · {t("Безплатно")}</p>}
+    {state === 'started' && <p>{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
+      <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
+    </p>}
     {data?.game ? <>
       {state === 'started' && <>
-        <p>Адрес за игра <strong>{data.game.address}</strong></p>
-        <p>Въведи адреса в Minecraft Java → Multiplayer → Direct Connection.</p>
+        <p>{t("Адрес за игра")}{' '}<strong>{data.game.address}</strong></p>
+        <p>{t("Въведи адреса в Minecraft Java → Multiplayer → Direct Connection.")}</p>
       </>}
       <p role="status">{{
-        provisioning: 'Сървърът се настройва…',
-        started: 'Контейнерът е стартиран. Първото зареждане на света може да отнеме няколко минути.',
-        failed: 'Настройката прекъсна.',
+        provisioning: t("Сървърът се настройва…"),
+        started: t("Контейнерът е стартиран. Първото зареждане на света може да отнеме няколко минути."),
+        failed: t("Настройката прекъсна."),
       }[data.game.state]}</p>
       {state === 'failed' && <button className="button" disabled={pending || !data.enabled}
-        onClick={() => void submit('/retry', {})}>Опитай отново</button>}
+        onClick={() => void submit('/retry', {})}>{t("Опитай отново")}</button>}
     </> : <form onSubmit={create}>
-      <label htmlFor="game-slug">Име на сървъра</label>
+      <label htmlFor="game-slug">{t("Име на сървъра")}</label>
       <input id="game-slug" name="slug" placeholder="game" required minLength={3} maxLength={24} />
       <label className="eula"><input type="checkbox" name="eula" required />
-        <span>Приемам <a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">Minecraft EULA</a>.</span>
+        <span>{t("Приемам")}{' '}<a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">Minecraft EULA</a>.</span>
       </label>
-      <button className="button" disabled={pending || !data?.enabled}>{pending ? 'Изпращане…' : 'Създай сървър'}</button>
-      {data && !data.enabled && <p role="status">Създаването ще е достъпно, когато администраторът активира хостинга на Debian.</p>}
-      {!data && !error && <p role="status">Проверяваме дали хостингът е достъпен…</p>}
+      <button className="button" disabled={pending || !data?.enabled}>{pending ? t("Изпращане…") : t("Създай сървър")}</button>
+      {data && !data.enabled && <p role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
+      {!data && !error && <p role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
     </form>}
-    {error && <p className="error" role="alert">{error}{(!data || state === 'provisioning') && <> <button
-      className="button" onClick={() => { setError(''); setRefresh((value) => value + 1); }}>Обнови</button></>}</p>}
+    {error && <p className="error" role="alert">{t(error)}{(!data || state === 'provisioning') && <> <button
+      className="button" onClick={() => { setError(''); setRefresh((value) => value + 1); }}>{t("Обнови")}</button></>}</p>}
   </section>;
 }

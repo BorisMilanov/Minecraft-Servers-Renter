@@ -1,0 +1,110 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+
+type Language = 'bg' | 'en';
+
+const english = new Map<string, string>([
+  ["Моят акаунт","My account"],
+  ["Акаунт","Account"],
+  ["Вход","Log in"],
+  ["Регистрация","Sign up"],
+  ["FunMov · Minecraft хостинг","FunMov · Minecraft hosting"],
+  ["сървър","server"],
+  ["Създай безплатен Minecraft сървър с Paper и играй с приятели в локалната мрежа.","Create a free Minecraft server powered by Paper and play with friends on your local network."],
+  ["Виж безплатния план ↓","See the free plan ↓"],
+  ["Хостинг план","Hosting plan"],
+  ["Безплатно","Free"],
+  ["Поддръжка на Paper плъгини","Paper plugin support"],
+  ["Как се добавят плъгини","How to install plugins"],
+  ["Добавянето на плъгини става през файловия панел на хостинга.","Install plugins through the hosting file manager."],
+  ["Директна връзка по IP и порт","Connect directly by IP and port"],
+  ["Създай акаунт","Create an account"],
+  ["← Начало","← Home"],
+  ["Влез в акаунта си","Log in to your account"],
+  ["Нямаш акаунт?","Need an account?"],
+  ["Вече имаш акаунт?","Already have an account?"],
+  ["Регистрирай се","Sign up"],
+  ["Страницата липсва","Page not found"],
+  ["Към началото","Back to home"],
+  ["Изход","Log out"],
+  ["Зареждане…","Loading…"],
+  ["Имейл","Email"],
+  ["Парола","Password"],
+  ["Изчакване…","Please wait…"],
+  ["Моят Minecraft сървър","My Minecraft server"],
+  ["Създай Paper сървър","Create a Paper server"],
+  ["Адрес за игра","Server address"],
+  ["Въведи адреса в Minecraft Java → Multiplayer → Direct Connection.","Enter the address in Minecraft Java → Multiplayer → Direct Connection."],
+  ["Сървърът се настройва…","Setting up the server…"],
+  ["Контейнерът е стартиран. Първото зареждане на света може да отнеме няколко минути.","The container has started. Loading the world for the first time can take a few minutes."],
+  ["Настройката прекъсна.","Server setup failed."],
+  ["Опитай отново","Try again"],
+  ["Име на сървъра","Server name"],
+  ["Приемам","I accept the"],
+  ["Изпращане…","Submitting…"],
+  ["Създай сървър","Create server"],
+  ["Създаването ще е достъпно, когато администраторът активира хостинга на Debian.","You can create a server once the administrator enables hosting on Debian."],
+  ["Проверяваме дали хостингът е достъпен…","Checking hosting availability…"],
+  ["Обнови","Refresh"],
+  ["Minecraft хостингът е недостъпен.","Minecraft hosting is unavailable."],
+  ["Връзката прекъсна.","The connection was interrupted."],
+  ["Няма връзка със сървъра за акаунти.","Could not connect to the account server."],
+  ["Сървърът за акаунти в момента е недостъпен.","The account server is currently unavailable."],
+  ["Изходът не беше успешен. Опитай отново.","Could not log out. Try again."],
+  ["Сесията не можа да се зареди.","Could not load your session."],
+  ["Опитай отново.","Try again."],
+  ["Създаването на сървъри още се настройва.","Server creation is still being configured."],
+  ["Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.","Enter a name with 3 to 24 Latin letters, digits, or hyphens. Start and end with a letter or digit."],
+  ["Приеми Minecraft EULA.","Accept the Minecraft EULA."],
+  ["Всеки акаунт има един безплатен сървър.","Each account gets one free server."],
+  ["Това име вече е заето.","That name is already taken."],
+  ["Всички места са заети.","All server slots are taken."],
+  ["Няма прекъсната заявка за повторение.","There is no failed request to retry."],
+  ["Невалидна заявка.","Invalid request."],
+  ["Няма такъв API адрес.","API endpoint not found."],
+  ["Страницата липсва.","Page not found."],
+  ["Заявката не можа да се обработи.","Could not process the request."],
+  ["Влез в акаунта си.","Log in to your account."],
+  ["Твърде много опити. Опитай отново по-късно.","Too many attempts. Try again later."],
+  ["Въведи валиден имейл и непразна парола до 128 символа.","Enter a valid email and a non-empty password of up to 128 characters."],
+  ["Този имейл вече има акаунт.","An account already exists for this email."],
+  ["Грешен имейл или парола.","Incorrect email or password."],
+  ["FunMov — Minecraft хостинг","FunMov — Minecraft hosting"],
+  ["Безплатен Minecraft Java хостинг с 4 GB RAM от FunMov.","Free Minecraft Java hosting with 4 GB of RAM from FunMov."],
+]);
+
+const LanguageContext = createContext<{
+  language: Language;
+  setLanguage: (language: Language) => void;
+  t: (message: string) => string;
+}>({ language: 'bg', setLanguage: () => {}, t: (message) => message });
+
+const translations = {
+  bg: (message: string) => message,
+  en: (message: string) => english.get(message) ?? message,
+};
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguage] = useState<Language>(() => {
+    try { return localStorage.getItem('funmov-language') === 'en' ? 'en' : 'bg'; }
+    catch { return 'bg'; }
+  });
+  const t = translations[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t('FunMov — Minecraft хостинг');
+    document.querySelector('meta[name="description"]')?.setAttribute(
+      'content', t('Безплатен Minecraft Java хостинг с 4 GB RAM от FunMov.'),
+    );
+    try { localStorage.setItem('funmov-language', language); }
+    catch { /* The switch still works when storage is unavailable. */ }
+  }, [language, t]);
+
+  return <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    {children}
+  </LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+  return useContext(LanguageContext);
+}

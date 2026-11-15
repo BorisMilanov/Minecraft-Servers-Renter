@@ -3,7 +3,7 @@ import test from 'node:test';
 import { minecraft } from '../src/minecraft.js';
 import { createMcsManager } from '../src/mcsmanager.js';
 
-test('creates and starts a 2 GB instance on the selected MCSManager node and reuses it on retry', async () => {
+test('creates and starts a 4 GB instance on the selected MCSManager node and reuses it on retry', async () => {
   let config;
   let starts = 0;
   let creates = 0;
@@ -38,7 +38,8 @@ test('creates and starts a 2 GB instance on the selected MCSManager node and reu
   await service.provision(game);
   assert.equal(creates, 1);
   assert.equal(starts, 1);
-  assert.equal(config.docker.memory, 2048);
+  assert.equal(config.docker.memory, 4096);
+  assert.ok(config.docker.env.includes('TYPE=PAPER'));
   assert.deepEqual(config.docker.ports, ['25566:25565/tcp']);
   assert.equal(config.docker.workingDir, '/data');
   assert.deepEqual(config.docker.extraVolumes, []);

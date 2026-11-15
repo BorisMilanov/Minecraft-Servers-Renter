@@ -11,7 +11,7 @@ export function validSlug(slug, target) {
 
 export function minecraft(env, run = docker, request = fetch) {
   const target = (env.GAME_DNS_TARGET || 'mc-node.funmov.uk').toLowerCase().replace(/\.$/, '');
-  const version = env.MINECRAFT_VERSION || '1.21.11';
+  const version = '26.3';
   const host = env.GAME_HOST || '192.168.0.140';
   const addressMode = env.GAME_ADDRESS_MODE || 'ip';
   if (!['ip', 'domain'].includes(addressMode)) throw new Error('Invalid GAME_ADDRESS_MODE.');
@@ -52,14 +52,14 @@ export function minecraft(env, run = docker, request = fetch) {
         if (!stdout.trim()) {
           await command([
             'container', 'create', '--name', name, '--label', `funmov.game=${id}`,
-            '--restart', 'unless-stopped', '--memory', '2g', '--memory-swap', '2g',
+            '--restart', 'unless-stopped', '--memory', '4g', '--memory-swap', '4g',
             '--cpus', '1.5', '--pids-limit', '256', '--security-opt', 'no-new-privileges',
             '--log-driver', 'local', '--publish', `${host}:${port}:25565/tcp`,
             '--mount', `type=volume,source=${name},target=/data`,
-            '--env', 'EULA=TRUE', '--env', 'TYPE=VANILLA', '--env', `VERSION=${version}`,
-            '--env', 'INIT_MEMORY=512M', '--env', 'MAX_MEMORY=1536M', '--env', 'MAX_PLAYERS=8',
+            '--env', 'EULA=TRUE', '--env', 'TYPE=PAPER', '--env', `VERSION=${version}`,
+            '--env', 'INIT_MEMORY=512M', '--env', 'MAX_MEMORY=3584M', '--env', 'MAX_PLAYERS=8',
             '--env', 'VIEW_DISTANCE=6', '--env', 'SIMULATION_DISTANCE=4', '--env', 'ONLINE_MODE=TRUE',
-            '--env', 'ENABLE_RCON=FALSE', 'itzg/minecraft-server:java21',
+            '--env', 'ENABLE_RCON=FALSE', 'itzg/minecraft-server:java25',
           ], 180000);
         }
         const state = await command(['inspect', '--format', '{{index .Config.Labels "funmov.game"}} {{.State.Running}}', name]);
