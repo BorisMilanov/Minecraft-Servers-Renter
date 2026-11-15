@@ -24,5 +24,35 @@ export function openDatabase(path = './data/funmov.sqlite') {
   if (!db.prepare('PRAGMA table_info(games)').all().some(({ name }) => name === 'provider')) {
     db.exec("ALTER TABLE games ADD COLUMN provider TEXT NOT NULL DEFAULT 'docker'");
   }
+  const columns = db.prepare('PRAGMA table_info(games)').all();
+  for (const [name, definition] of Object.entries({
+    plan: "TEXT NOT NULL DEFAULT 'free'",
+    checkout_id: 'TEXT',
+    subscription_id: 'TEXT',
+    customer_id: 'TEXT',
+    billing_status: 'TEXT',
+  })) {
+    if (!columns.some((column) => column.name === name)) db.exec(`ALTER TABLE games ADD COLUMN ${name} ${definition}`);
+  }
+  if (db.prepare("SELECT sql FROM sqlite_master WHERE name = 'games'").get().sql.includes('user_id TEXT NOT NULL UNIQUE')) {
+    db.exec(`
+      BEGIN IMMEDIATE;
+      CREATE TABLE games_multi (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+        slug TEXT NOT NULL UNIQUE, port INTEGER NOT NULL UNIQUE, state TEXT NOT NULL,
+        provider TEXT NOT NULL DEFAULT 'docker', plan TEXT NOT NULL DEFAULT 'free',
+        checkout_id TEXT, subscription_id TEXT, customer_id TEXT, billing_status TEXT
+      ) STRICT;
+      INSERT INTO games_multi SELECT id,user_id,slug,port,state,provider,plan,checkout_id,subscription_id,customer_id,billing_status FROM games;
+      DROP TABLE games;
+      ALTER TABLE games_multi RENAME TO games;
+      CREATE INDEX games_user_id ON games(user_id);
+      COMMIT;
+    `);
+  }
+  const gameColumns = db.prepare('PRAGMA table_info(games)').all();
+  if (!gameColumns.some(({ name }) => name === 'payment_provider')) {
+    db.exec("ALTER TABLE games ADD COLUMN payment_provider TEXT NOT NULL DEFAULT 'stripe'; ALTER TABLE games ADD COLUMN paid_until INTEGER");
+  }
   return db;
 }

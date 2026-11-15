@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createMcsManager } from './mcsmanager.js';
+import { plans } from './plans.js';
 
 const docker = promisify(execFile);
 const reserved = new Set(['www', 'play', 'api', 'admin', 'panel', 'mail', 'node', 'mc-node', 'hosting', 'status']);
@@ -40,9 +41,33 @@ export function minecraft(env, run = docker, request = fetch) {
 
   return {
     enabled, target, version, provider,
+    async remove(game) {
+      if (dns) throw new Error('Domain server deletion requires DNS cleanup.');
+      if ((game.provider || provider) === 'mcsmanager') return manager.remove(game);
+      const name = `funmov-${game.id}`;
+      const { stdout } = await command(['container', 'ls', '-a', '--filter', `name=^${name}$`, '--format', '{{.Names}}']);
+      if (stdout.trim()) {
+        const owner = await command(['inspect', '--format', '{{index .Config.Labels "funmov.game"}}', name]);
+        if (owner.stdout.trim() !== game.id) throw new Error('Container ownership mismatch.');
+        await command(['container', 'rm', '--force', name], 90000);
+      }
+      const volumes = await command(['volume', 'ls', '--filter', `name=^${name}$`, '--format', '{{.Name}}']);
+      if (volumes.stdout.trim() === name) await command(['volume', 'rm', name]);
+    },
+    canManageWhitelist: (game) => game.provider === 'mcsmanager' && manager.configured,
+    whitelist: (game, action, player) => manager.whitelist(game, action, player),
+    whitelistNames: (game) => manager.whitelistNames(game),
+    async stop(game) {
+      if ((game.provider || provider) === 'mcsmanager') return manager.stop(game);
+      const name = `funmov-${game.id}`;
+      const { stdout } = await command(['inspect', '--format', '{{index .Config.Labels "funmov.game"}}', name]);
+      if (stdout.trim() !== game.id) throw new Error('Docker container ownership mismatch');
+      await command(['container', 'stop', '--time', '60', name], 90000);
+    },
     address: ({ slug, port }) => dns ? `${slug}.funmov.uk` : `${host}:${port}`,
     async provision(game) {
       const { id, slug, port } = game;
+      const plan = plans[game.plan || 'free'];
       if ((game.provider || provider) === 'mcsmanager') {
         await manager.start(game, version);
       } else {
@@ -52,12 +77,12 @@ export function minecraft(env, run = docker, request = fetch) {
         if (!stdout.trim()) {
           await command([
             'container', 'create', '--name', name, '--label', `funmov.game=${id}`,
-            '--restart', 'unless-stopped', '--memory', '4g', '--memory-swap', '4g',
+            '--restart', 'unless-stopped', '--memory', `${plan.ram}g`, '--memory-swap', `${plan.ram}g`,
             '--cpus', '1.5', '--pids-limit', '256', '--security-opt', 'no-new-privileges',
             '--log-driver', 'local', '--publish', `${host}:${port}:25565/tcp`,
             '--mount', `type=volume,source=${name},target=/data`,
             '--env', 'EULA=TRUE', '--env', 'TYPE=PAPER', '--env', `VERSION=${version}`,
-            '--env', 'INIT_MEMORY=512M', '--env', 'MAX_MEMORY=3584M', '--env', 'MAX_PLAYERS=8',
+            '--env', 'INIT_MEMORY=512M', '--env', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, '--env', `MAX_PLAYERS=${plan.players}`,
             '--env', 'VIEW_DISTANCE=6', '--env', 'SIMULATION_DISTANCE=4', '--env', 'ONLINE_MODE=TRUE',
             '--env', 'ENABLE_RCON=FALSE', 'itzg/minecraft-server:java25',
           ], 180000);

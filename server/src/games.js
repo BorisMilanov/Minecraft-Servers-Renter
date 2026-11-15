@@ -1,8 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { minecraft, validSlug } from './minecraft.js';
+import { plans } from './plans.js';
+import { createBilling } from './billing.js';
 
-export function gameRoutes(db, env, signedIn) {
+function checkoutUnavailable(res, error) {
+  console.error('Stripe checkout failed', {
+    type: error.type || error.name,
+    code: error.code,
+    status: error.statusCode,
+    requestId: error.requestId,
+    parameter: error.param,
+  });
+  return res.status(502).json({ error: 'Checkout is unavailable. Please retry from your account.' });
+}
+
+export function gameRoutes(db, env, visitor) {
   const router = Router();
   const host = minecraft(env);
   const first = Number(env.GAME_PORT_START || 25566);
@@ -13,11 +26,35 @@ export function gameRoutes(db, env, signedIn) {
   db.exec("UPDATE games SET state = 'failed' WHERE state = 'provisioning'");
   const find = db.prepare('SELECT * FROM games WHERE user_id = ?');
   const setState = db.prepare('UPDATE games SET state = ? WHERE id = ?');
+  const billing = createBilling(db, env, host, provision);
+  const reconcileStripe = billing.reconcile;
+  billing.reconcile = async () => {
+    await reconcileStripe();
+    const expired = db.prepare("SELECT * FROM games WHERE payment_provider != 'stripe' AND paid_until <= ? AND state = 'started'");
+    for (const game of expired.all(Date.now())) {
+      try {
+        await host.stop(game);
+        db.prepare("UPDATE games SET state = 'suspended' WHERE id = ? AND state = 'started'").run(game.id);
+      } catch {
+        console.error('Could not stop expired prepaid server', game.id);
+      }
+    }
+  };
+  router.billing = billing;
 
-  function dashboard(userId) {
-    const game = find.get(userId);
-    return { enabled: host.enabled, version: host.version, game: game ? {
-      slug: game.slug, address: host.address(game), state: game.state,
+  function selected(req) {
+    const id = req.query.gameId;
+    return id ? db.prepare('SELECT * FROM games WHERE user_id = ? AND id = ?').get(req.account.id, id) : find.get(req.account.id);
+  }
+
+  function dashboard(userId, gameId) {
+    const all = find.all(userId);
+    const game = gameId ? all.find((item) => item.id === gameId) : all[0];
+    return { games: all.map(({ id, slug }) => ({ id, slug })), enabled: host.enabled, billingReady: billing.ready, plans, version: host.version, game: game ? {
+      id: game.id, slug: game.slug, address: host.address(game), state: game.state,
+      plan: game.plan, billingStatus: game.billing_status, hasSubscription: Boolean(game.customer_id),
+      paymentProvider: game.payment_provider,
+      canManageWhitelist: host.canManageWhitelist(game),
     } : null };
   }
 
@@ -31,32 +68,109 @@ export function gameRoutes(db, env, signedIn) {
     }
   }
 
-  router.use('/servers', signedIn);
-  router.get('/servers', (req, res) => res.json(dashboard(req.account.id)));
-  router.post('/servers', (req, res) => {
+  router.use('/servers', visitor);
+  router.get('/servers', (req, res) => res.json(dashboard(req.account.id, req.query.gameId)));
+  router.post('/servers/delete', async (req, res) => {
+    const game = selected(req);
+    if (!game || req.body?.confirm !== game.slug) return res.status(400).json({ error: 'Enter the server name to confirm deletion.' });
+    try {
+      await billing.remove(game);
+      return res.json(dashboard(req.account.id, req.query.gameId));
+    } catch {
+      return res.status(409).json({ error: 'Deletion is pending. Retry shortly. Check hosting and Stripe configuration if it persists.' });
+    }
+  });
+  router.post('/servers/cancel-checkout', async (req, res) => {
+    const game = selected(req);
+    if (!game || game.payment_provider !== 'stripe' || game.state !== 'checkout') return res.status(409).json({ error: 'No pending checkout.' });
+    try {
+      await billing.cancelCheckout(game);
+      return res.json(dashboard(req.account.id, req.query.gameId));
+    } catch {
+      return res.status(409).json({ error: 'Checkout could not be cancelled. Resume checkout or refresh your account.' });
+    }
+  });
+  router.post('/servers/checkout', async (req, res) => {
+    const game = selected(req);
+    if (!game || game.payment_provider !== 'stripe' || game.state !== 'checkout') {
+      return res.status(409).json({ error: 'No pending checkout.' });
+    }
+    try { return res.json({ checkoutUrl: await billing.checkout(game, req.account.email) }); }
+    catch (error) { return checkoutUnavailable(res, error); }
+  });
+  router.post('/servers/billing', async (req, res) => {
+    const game = selected(req);
+    if (!game?.customer_id) return res.status(409).json({ error: 'No Stripe subscription found.' });
+    try { return res.json({ checkoutUrl: await billing.portal(game) }); }
+    catch { return res.status(502).json({ error: 'Stripe billing is unavailable. Please retry.' }); }
+  });
+  router.get('/servers/whitelist', async (req, res) => {
+    const game = selected(req);
+    if (game?.state !== 'started' || !host.canManageWhitelist(game)) {
+      return res.status(409).json({ error: 'Управлението на whitelist е недостъпно.' });
+    }
+    try {
+      return res.json({ players: await host.whitelistNames(game) });
+    } catch {
+      return res.status(502).json({ error: 'Whitelist не можа да се зареди.' });
+    }
+  });
+  router.post('/servers/whitelist', async (req, res) => {
+    const game = selected(req);
+    if (game?.state !== 'started' || !host.canManageWhitelist(game)) {
+      return res.status(409).json({ error: 'Управлението на whitelist е недостъпно.' });
+    }
+    const { action, player } = req.body ?? {};
+    const toggle = action === 'on' || action === 'off';
+    const edit = (action === 'add' || action === 'remove') &&
+      typeof player === 'string' && /^[a-zA-Z0-9_]{3,16}$/.test(player);
+    if (!toggle && !edit) return res.status(400).json({ error: 'Невалидна заявка.' });
+    try {
+      const confirmed = await host.whitelist(game, action, player);
+      if (!confirmed) return res.status(409).json({ error: 'Minecraft не потвърди промяната. Провери точното Java име на играча.' });
+      return res.status(204).end();
+    } catch (error) {
+      console.error('Minecraft whitelist management failed', game.id, error.message);
+      return res.status(502).json({ error: 'Командата за whitelist не можа да се изпрати.' });
+    }
+  });
+  router.post('/servers', async (req, res) => {
     if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });
     const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim().toLowerCase() : '';
     if (!validSlug(slug, host.target)) return res.status(400).json({ error: 'Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.' });
     if (req.body?.acceptEula !== true) return res.status(400).json({ error: 'Приеми Minecraft EULA.' });
-    if (find.get(req.account.id)) return res.status(409).json({ error: 'Всеки акаунт има един безплатен сървър.' });
+    const plan = req.body?.plan || 'free';
+    if (!Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Invalid hosting plan.' });
+    if (plan !== 'free' && !billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
     if (db.prepare('SELECT 1 FROM games WHERE slug = ?').get(slug)) return res.status(409).json({ error: 'Това име вече е заето.' });
     const used = new Set(db.prepare('SELECT port FROM games').all().map(({ port }) => port));
     let port = first;
     while (used.has(port)) port++;
     if (port > last) return res.status(409).json({ error: 'Всички места са заети.' });
-    const game = { id: randomUUID(), slug, port, provider: host.provider };
-    db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider) VALUES (?, ?, ?, ?, 'provisioning', ?)")
-      .run(game.id, req.account.id, slug, port, game.provider);
+    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, state: plan === 'free' ? 'provisioning' : 'checkout' };
+    db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider, plan) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(game.id, req.account.id, slug, port, game.state, game.provider, plan);
+    if (plan !== 'free') {
+      try { return res.json({ ...dashboard(req.account.id, game.id), checkoutUrl: await billing.checkout(game, req.account.email) }); }
+      catch (error) { return checkoutUnavailable(res, error); }
+    }
     void provision(game);
-    res.status(202).json(dashboard(req.account.id));
+    res.status(202).json(dashboard(req.account.id, game.id));
   });
-  router.post('/servers/retry', (req, res) => {
+  router.post('/servers/retry', async (req, res) => {
     if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });
-    const game = find.get(req.account.id);
+    const game = selected(req);
     if (game?.state !== 'failed') return res.status(409).json({ error: 'Няма прекъсната заявка за повторение.' });
+    if (game.plan !== 'free' && game.payment_provider !== 'stripe') return res.status(409).json({ error: 'Payment is required.' });
+    if (game.plan !== 'free' && game.payment_provider === 'stripe') {
+      await billing.sync(game.id, true);
+      return res.json(dashboard(req.account.id, req.query.gameId));
+    }
     setState.run('provisioning', game.id);
     void provision(game);
-    res.status(202).json(dashboard(req.account.id));
+    res.status(202).json(dashboard(req.account.id, game.id));
   });
   return router;
 }
+
+

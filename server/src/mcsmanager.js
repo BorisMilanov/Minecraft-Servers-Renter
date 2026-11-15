@@ -1,3 +1,6 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import { plans } from './plans.js';
+
 export function createMcsManager(env, request) {
   const base = env.MCSM_URL || 'http://127.0.0.1:23333';
   const configured = Boolean(env.MCSM_API_KEY && env.MCSM_DAEMON_ID);
@@ -24,9 +27,65 @@ export function createMcsManager(env, request) {
     throw new Error(`MCSManager ${path}: HTTP ${response.status}, API ${Number(result?.status) || 'error'}${safeDetail ? ` — ${safeDetail}` : ''}`);
   }
 
+  async function instanceQuery({ id, slug }) {
+      const nickname = `funmov-${slug}-${id}`;
+      const list = await api('/api/service/remote_service_instances', {
+        page: '1', page_size: '50', instance_name: nickname, status: '',
+      });
+      const matches = list.data.filter((instance) => instance.config?.nickname === nickname);
+      if (matches.length !== 1 || !matches[0].instanceUuid) throw new Error('Instance lookup failed.');
+      return { uuid: matches[0].instanceUuid };
+  }
+
+  async function whitelistNames(query) {
+    const contents = await api('/api/files/', query, { target: '/whitelist.json' }, 'PUT');
+    return JSON.parse(contents).map(({ name }) => name).filter((name) => typeof name === 'string');
+  }
+
   return {
     configured,
-    async start({ id, slug, port }, version) {
+    async remove(game) {
+      const nickname = `funmov-${game.slug}-${game.id}`;
+      const list = await api('/api/service/remote_service_instances', {
+        page: '1', page_size: '50', instance_name: nickname, status: '',
+      });
+      const matches = list.data.filter((item) => item.config?.nickname === nickname);
+      if (!matches.length) return;
+      if (matches.length !== 1) throw new Error('Ambiguous instance.');
+      const query = { uuid: matches[0].instanceUuid };
+      const detail = await api('/api/instance', query);
+      if (detail.status !== 0) {
+        await api('/api/protected_instance/stop', query);
+        throw new Error('Server is stopping. Retry deletion shortly.');
+      }
+      await api('/api/instance', {}, { uuids: [query.uuid], deleteFile: true }, 'DELETE');
+    },
+    async stop(game) {
+      const query = await instanceQuery(game);
+      const detail = await api('/api/instance', query);
+      if (detail.status !== 0) await api('/api/protected_instance/stop', query);
+    },
+    async whitelistNames(game) {
+      return whitelistNames(await instanceQuery(game));
+    },
+    async whitelist(game, action, player) {
+      const query = await instanceQuery(game);
+      const edit = action === 'add' || action === 'remove';
+      const command = edit ? `whitelist ${action} ${player}` : `whitelist ${action}`;
+      const sent = await api('/api/protected_instance/command', { ...query, command });
+      if (sent === false) throw new Error('Instance did not accept the command.');
+      if (!edit) return true;
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await delay(500);
+        const names = await whitelistNames(query);
+        const listed = names.some((name) => name.toLowerCase() === player.toLowerCase());
+        if (listed === (action === 'add')) return true;
+      }
+      return false;
+    },
+    async start({ id, slug, port, plan: planId = 'free' }, version) {
+      const plan = plans[planId];
       if (!configured) throw new Error('Set MCSM_API_KEY and MCSM_DAEMON_ID.');
       const nickname = `funmov-${slug}-${id}`;
       const list = await api('/api/service/remote_service_instances', {
@@ -44,12 +103,12 @@ export function createMcsManager(env, request) {
           image: 'itzg/minecraft-server:java25',
           containerName: `funmov-${id}`,
           workingDir: '/data', changeWorkdir: true, networkMode: 'bridge',
-          memory: 4096, memorySwap: 4096, cpuUsage: 100, privileged: false,
+          memory: plan.ram * 1024, memorySwap: plan.ram * 1024, cpuUsage: 100, privileged: false,
           ports: [`${port}:25565/tcp`],
           // MCSManager mounts the instance workspace at docker.workingDir.
           extraVolumes: [],
           env: ['TYPE=PAPER', `VERSION=${version}`, 'EULA=TRUE', 'ONLINE_MODE=TRUE',
-            'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', 'MAX_MEMORY=3584M', 'MAX_PLAYERS=8',
+            'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, `MAX_PLAYERS=${plan.players}`,
             'VIEW_DISTANCE=6', 'SIMULATION_DISTANCE=4'],
         },
       });

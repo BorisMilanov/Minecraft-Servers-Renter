@@ -1,5 +1,5 @@
 import { useLanguage } from '../language';
-export function HomePage({ signedIn }: { signedIn: boolean }) {
+export function HomePage() {
   const { t } = useLanguage();
   return <main className="home">
     <section className="hero">
@@ -19,7 +19,14 @@ export function HomePage({ signedIn }: { signedIn: boolean }) {
         <li>{t("Поддръжка на Paper плъгини")}</li>
         <li>{t("Директна връзка по IP и порт")}</li>
       </ul>
-      <a className="button" href={signedIn ? '/account' : '/register'}>{signedIn ? t("Моят акаунт") : t("Създай акаунт")}</a>
+      <a className="button" href="/account">{t("Моите сървъри")}</a>
     </section>
+    {[{ ram: 2, players: 8, price: '2.00' }, { ram: 4, players: 16, price: '4.20' }, { ram: 8, players: 32, price: '10.00' }].map(plan => <section className="card plan" key={plan.ram}>
+      <h2>PaperMC · {plan.ram} GB</h2>
+      <p className="price">€{plan.price} / {t("месец")}</p>
+      <ul><li>{plan.ram} GB RAM</li><li>{plan.players} {t("играчи")}</li><li>Minecraft 26.3 · Java 25</li><li>{t("Поддръжка на Paper плъгини")}</li></ul>
+      <a className="button" href={`/account?plan=paper${plan.ram}`}>{t("Избери план")}</a>
+    </section>)}
   </main>;
 }
+

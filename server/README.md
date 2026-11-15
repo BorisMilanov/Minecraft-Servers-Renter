@@ -1,6 +1,6 @@
 # FunMov API
 
-Express, SQLite и JWT за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Paper инстанция за Minecraft Java през MCSManager на Debian `192.168.0.140`.
+Express и SQLite за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Paper инстанция за Minecraft Java през MCSManager на Debian `192.168.0.140`.
 
 ## Локална разработка
 
@@ -9,11 +9,9 @@ Express, SQLite и JWT за React приложението в `client`. Буто
 ```powershell
 Copy-Item server/.env.example server/.env
 npm.cmd --prefix server install
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Запиши генерираната стойност в `JWT_SECRET` в `server/.env`. Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` в отделни терминали. Vite препраща `/api` към `127.0.0.1:3000`. Локално можеш да провериш регистрацията, входа и изхода с `MINECRAFT_ENABLED=false`.
-
+Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` от корена в отделни терминали. Панелът е на `/account`, без регистрация и вход. Достъпът до новите сървъри се пази с бисквитка за този браузър. Изтриването ѝ губи достъпа; старите акаунти и сървъри остават в базата, но не се прехвърлят автоматично към посетители.
 ## Пускане на Debian
 
 Копирай целия проект на `192.168.0.140`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.
@@ -22,13 +20,12 @@ MCSManager монтира работната директория на всяк�
 
 ```bash
 cp server/.env.example server/.env
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 npm --prefix server install
 npm --prefix client install
 npm --prefix client run build
 ```
 
-Попълни `JWT_SECRET`, `MCSM_API_KEY` и `MCSM_DAEMON_ID` в `server/.env`, после задай `MINECRAFT_ENABLED=true` и `MINECRAFT_PROVIDER=mcsmanager`. Остави `MCSM_URL=http://127.0.0.1:23333`, ако панелът и Express са на една машина. Порталът стартира с `npm --prefix server start` и Express сервира готовия React build. За публичен HTTPS зад Nginx на същата машина остави `HOST=127.0.0.1`, включи `SECURE_COOKIE=true` и насочи Nginx към `127.0.0.1:3000`. Включи `TRUST_PROXY=true` само при един доверен reverse proxy, който презаписва `X-Forwarded-For`. Пази `server/.env`, `server/data` и директорията със световете при обновяване.
+Попълни `MCSM_API_KEY` и `MCSM_DAEMON_ID` в `server/.env`, после задай `MINECRAFT_ENABLED=true` и `MINECRAFT_PROVIDER=mcsmanager`. Остави `MCSM_URL=http://127.0.0.1:23333`, ако панелът и Express са на една машина. Порталът стартира с `npm --prefix server start` и Express сервира готовия React build. За публичен HTTPS зад Nginx на същата машина остави `HOST=127.0.0.1`, включи `SECURE_COOKIE=true` и насочи Nginx към `127.0.0.1:3000`. Включи `TRUST_PROXY=true` само при един доверен reverse proxy, който презаписва `X-Forwarded-For`. Пази `server/.env`, `server/data` и директорията със световете при обновяване.
 
 ## Адреси на сървърите
 
@@ -66,3 +63,23 @@ GAME_ADDRESS_MODE=ip
 Потребител с файлов достъп до съответната инстанция в MCSManager може да качи съвместим `.jar` файл в папка `plugins` и да рестартира инстанцията. При директно Docker провизиране администраторът добавя файла в `plugins` в съответния `funmov-<id>` volume, монтиран като `/data`, и рестартира контейнера. Достъпът през сайта и достъпът през MCSManager са отделни.
 
 Съществуващите инстанции запазват версията, Java и паметта, с които са създадени. Преминаването им към новия план изисква отделно обновяване със запазване на данните.
+
+### Stripe monthly plans
+
+Paid plans are 2 GB / 8 players for EUR 2.00, 4 GB / 16 players for EUR 4.20, and 8 GB / 32 players for EUR 10.00 each month. The free 4 GB / 8 player plan remains available. There is one server per account. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
+
+Set these values in server/.env on the API host:
+- STRIPE_SECRET_KEY — the Stripe account secret key, initially a test key.
+- STRIPE_WEBHOOK_SECRET — the webhook endpoint signing secret.
+- PUBLIC_URL — the public origin of FunMov, for example https://funmov.uk.
+
+Install dependencies with npm --prefix server install and rebuild the frontend with npm --prefix client run build, then restart the API. Checkout creates its recurring EUR price from the server-side plan catalogue.
+
+Register a Stripe snapshot webhook at PUBLIC_URL/api/stripe/webhook for checkout.session.completed, checkout.session.expired, customer.subscription.created, customer.subscription.updated, and customer.subscription.deleted. The endpoint verifies the raw request signature. Enable Stripe's customer portal for payment-method updates, invoices and subscription cancellation. Keep plan switching disabled in the portal because existing server migrations are not implemented.
+
+Before enabling live keys, complete a Stripe test Checkout and verify provisioning, duplicate event delivery, cancelled checkout, failed recurring payment, and cancellation. The API also reconciles subscriptions every 30 seconds. Delinquent or ended subscriptions suspend the server without deleting the world. Restoring an active matching subscription resumes the server. Pending checkout reserves a port until its session expires or the user cancels the order.
+
+Both Docker and MCSManager allocate the purchased RAM and fixed player limit. Java heap reserves 512 MB below the container limit. Payment confirmation starts provisioning. Provisioning failure keeps the paid reservation and offers a retry and subscription management.
+
+Stripe keys are server-only. Checkout collects payment details on Stripe's hosted page.
+
