@@ -12,25 +12,26 @@ type Dashboard = {
   game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; hasSubscription: boolean; paymentProvider: string } | null;
 };
 
-async function servers(path = '', body?: object, gameId = ''): Promise<Dashboard> {
+export async function servers(path = '', body?: object, gameId = ''): Promise<Dashboard> {
   const response = await fetch(`/api/servers${path}?gameId=${encodeURIComponent(gameId)}`, body && {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-FunMov-Request': '1' },
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);
+  if (response.status === 401) window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   if (!response.ok || !data) throw new Error(data?.error || 'Minecraft хостингът е недостъпен.');
   return data;
 }
 
-export function ServerPanel() {
+export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const { t } = useLanguage();
   const [data, setData] = useState<Dashboard>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [gameId, setGameId] = useState('');
+  const [gameId, setGameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
   const [plan, setPlan] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
     return ['free', 'paper2', 'paper4', 'paper8'].includes(requested) ? requested : 'free';
@@ -68,7 +69,8 @@ export function ServerPanel() {
       if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
       else {
         setData(result);
-        if (path === '' && result.game) setGameId(result.game.id);
+        if (path === '' && result.game) window.location.assign(`/account?gameId=${encodeURIComponent(result.game.id)}`);
+        else if (path === '/delete' || path === '/cancel-checkout') window.location.assign('/account');
       }
     }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Връзката прекъсна.'); }
@@ -82,17 +84,17 @@ export function ServerPanel() {
   }
 
   return <section className="card server-panel" aria-labelledby="server-title">
-    <label htmlFor="server-selection">{t("Моите сървъри")}</label>
+    {creating ? <a href="/account">← {t("Моите сървъри")}</a> : <>
+    <a href="/account">← {t("Моите сървъри")}</a>
+    <a className="button" href="/servers/new">{t("Добави сървър")}</a>
+    {!!data?.games.length && <><label htmlFor="server-selection">{t("Моите сървъри")}</label>
     <select id="server-selection" disabled={pending} value={gameId || data?.game?.id || 'new'}
       onChange={(event) => { setGameId(event.target.value); setData(undefined); setError(''); }}>
       {data?.games.map((game) => <option key={game.id} value={game.id}>{game.slug}</option>)}
-      <option value="new">{t("Добави безплатен сървър")}</option>
-    </select>
-    <button className="button" disabled={pending} onClick={() => {
-      setGameId('new'); setPlan('free'); setData(undefined); setError('');
-    }}>{t("Добави безплатен сървър")}</button>
-    <h2 id="server-title">{data?.game ? t("Моят Minecraft сървър") : t("Създай Paper сървър")}</h2>
-    {data && <p>PaperMC {data.version} · Java 25 · {data.plans[data.game?.plan || plan]?.ram} GB RAM · {data.plans[data.game?.plan || plan]?.players} {t("играчи")}</p>}
+    </select></>}
+    </>}
+    <h2 id="server-title">{creating ? t("Създай Paper сървър") : t("Моите сървъри")}</h2>
+    {data && (creating || data.game) && <p>PaperMC {data.version} · Java 25 · {data.plans[data.game?.plan || plan]?.ram} GB RAM · {data.plans[data.game?.plan || plan]?.players} {t("играчи")}</p>}
     {state === 'started' && <p>{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
       <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
     </p>}
@@ -123,7 +125,7 @@ export function ServerPanel() {
         onClick={() => void submit('/billing', {})}>{t("Управление на абонамента")}</button>}
       {state === 'failed' && <button className="button" disabled={pending || !data.enabled}
         onClick={() => void submit('/retry', {})}>{t("Опитай отново")}</button>}
-    </> : <form onSubmit={create}>
+    </> : creating ? <form onSubmit={create}>
       <label htmlFor="hosting-plan">{t("Хостинг план")}</label>
       <select id="hosting-plan" disabled={!data || pending} value={data ? plan : ''} onChange={(event) => setPlan(event.target.value)}>
         {!data && <option value="">{t("Проверяваме дали хостингът е достъпен…")}</option>}
@@ -140,7 +142,7 @@ export function ServerPanel() {
       {data && plan !== 'free' && !data.billingReady && <p role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
       {data && !data.enabled && <p role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
       {!data && !error && <p role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
-    </form>}
+    </form> : <p role="status">{t(data ? "Все още нямаш сървъри." : "Проверяваме дали хостингът е достъпен…")}</p>}
     {(error || connectionError) && <p className="error" role="alert">{t(error || connectionError)}{(!data || state === 'provisioning') && <> <button
       className="button" onClick={() => { setError(''); setRefresh((value) => value + 1); }}>{t("Обнови")}</button></>}</p>}
   </section>;

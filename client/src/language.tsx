@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 type Language = 'bg' | 'en';
 
 const english = new Map<string, string>([
+  ["Добави сървър", "Add server"],
+  ["Все още нямаш сървъри.", "You have no servers yet."],
   ["Моят акаунт","My account"],
   ["Акаунт","Account"],
   ["Вход","Log in"],
@@ -142,3 +144,4 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 export function useLanguage() {
   return useContext(LanguageContext);
 }
+

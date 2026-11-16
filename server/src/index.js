@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { openDatabase } from './database.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { gameRoutes } from './games.js';
+import { adminAuth } from './adminAuth.js';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) loadEnvFile(envFile);
@@ -13,6 +14,7 @@ const env = process.env;
 const dbPath = env.DB_PATH || fileURLToPath(new URL('../data/funmov.sqlite', import.meta.url));
 const db = openDatabase(dbPath);
 const app = express();
+const auth = adminAuth(env);
 function visitor(req, res, next) {
   let token = req.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('funmov-visitor='))?.slice(15);
   if (!token || !/^[a-f0-9]{64}$/.test(token)) {
@@ -41,11 +43,12 @@ function checkApiRequest(req, res, next) {
   next();
 }
 const parseApiBody = express.json({ limit: '8kb' });
-app.use('/api', checkApiRequest, parseApiBody, games);
+app.use('/api', checkApiRequest, parseApiBody, auth.router);
+app.use('/api', auth.requireAdmin, games);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Няма такъв API адрес.' }));
 const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 app.use(express.static(frontend));
-app.get(['/', '/account'], (_req, res) => res.sendFile('index.html', { root: frontend }));
+app.get(['/', '/login', '/account', '/servers/new'], (_req, res) => res.sendFile('index.html', { root: frontend }));
 app.use((error, _req, res, next) => {
   if (res.headersSent) return next(error);
   const status = [400, 404, 413].includes(error.status) ? error.status : 500;
