@@ -15,7 +15,7 @@ function checkoutUnavailable(res, error) {
   return res.status(502).json({ error: 'Checkout is unavailable. Please retry from your account.' });
 }
 
-export function gameRoutes(db, env, visitor) {
+export function gameRoutes(db, env) {
   const router = Router();
   const host = minecraft(env);
   const first = Number(env.GAME_PORT_START || 25566);
@@ -68,7 +68,6 @@ export function gameRoutes(db, env, visitor) {
     }
   }
 
-  router.use('/servers', visitor);
   router.get('/servers', (req, res) => res.json(dashboard(req.account.id, req.query.gameId)));
   router.post('/servers/delete', async (req, res) => {
     const game = selected(req);

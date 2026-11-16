@@ -7,7 +7,7 @@ import { ServersPage } from './pages/ServersPage';
 export function App() {
   const route = window.location.pathname.replace(/\/+$/, '') || '/';
   return <SiteLayout route={route}>
-    {route === '/' ? <HomePage /> : route === '/login' ? <LoginPage /> : route === '/account' && !new URLSearchParams(window.location.search).has('gameId') ? <ServersPage /> : ['/account', '/servers/new'].includes(route) ?
+    {route === '/' ? <HomePage /> : route === '/login' ? <LoginPage /> : route === '/register' ? <LoginPage register /> : route === '/account' && !new URLSearchParams(window.location.search).has('gameId') ? <ServersPage /> : ['/account', '/servers/new'].includes(route) ?
       <main className="page-shell"><ServerPanel creating={route === '/servers/new'} /></main> : <NotFoundPage />}
   </SiteLayout>;
 }

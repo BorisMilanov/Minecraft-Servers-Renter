@@ -8,12 +8,14 @@ export function SiteLayout({ children, route }: {
   route: string;
 }) {
   const { t, language, setLanguage } = useLanguage();
-  const [signedIn, setSignedIn] = useState(false);
+  const [username, setUsername] = useState('');
+  const signedIn = Boolean(username);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    fetch('/api/me').then(response => { if (active) setSignedIn(response.ok); }).catch(() => {});
+    fetch('/api/me').then(response => response.ok ? response.json() : null)
+      .then(me => { if (active && me?.username) setUsername(me.username); }).catch(() => {});
     return () => { active = false; };
   }, []);
   async function logout() {
@@ -39,8 +41,11 @@ export function SiteLayout({ children, route }: {
             <span aria-hidden="true">{language === 'bg' ? 'EN' : 'BG'}</span>
             <span className="language-name">{language === 'bg' ? 'English' : 'Български'}</span>
           </button>
-          {signedIn ? <button className="nav-action" type="button" disabled={pending} onClick={logout}>{t('Изход')}</button>
-            : route !== '/login' && <a className="nav-action" href="/login">{t('Вход')}</a>}
+          {signedIn ? <button className="nav-action" type="button" disabled={pending} onClick={logout} title={username}>{t('Изход')} ({username})</button>
+            : <>
+              {route !== '/login' && <a className="nav-action" href="/login">{t('Вход')}</a>}
+              {route !== '/register' && <a className="nav-action" href="/register">{t('Регистрация')}</a>}
+            </>}
         </nav>
       </div>
     </header>

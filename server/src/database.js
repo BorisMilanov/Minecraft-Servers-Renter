@@ -24,6 +24,9 @@ export function openDatabase(path = './data/funmov.sqlite') {
   if (!db.prepare('PRAGMA table_info(games)').all().some(({ name }) => name === 'provider')) {
     db.exec("ALTER TABLE games ADD COLUMN provider TEXT NOT NULL DEFAULT 'docker'");
   }
+  if (!db.prepare('PRAGMA table_info(users)').all().some(({ name }) => name === 'username')) {
+    db.exec('ALTER TABLE users ADD COLUMN username TEXT');
+  }
   const columns = db.prepare('PRAGMA table_info(games)').all();
   for (const [name, definition] of Object.entries({
     plan: "TEXT NOT NULL DEFAULT 'free'",

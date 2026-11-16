@@ -167,6 +167,18 @@ const english = new Map<string, string>([
   ["Само Java имена: 3–16 латински букви, цифри или _.","Java names only: 3–16 Latin letters, digits or _."],
   ["Не е официален продукт на Minecraft. Не е одобрен от и не е свързан с Mojang или Microsoft.","Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft."],
   ["Основно меню","Main menu"],
+  ["Създай акаунт","Create an account"],
+  ["Потребителско име","Username"],
+  ["Парола","Password"],
+  ["Повтори паролата","Repeat password"],
+  ["Паролите не съвпадат.","Passwords do not match."],
+  ["Сървърът не отговаря. Опитай отново след малко.","The server is not responding. Try again in a moment."],
+  ["Вече имаш акаунт?","Already have an account?"],
+  ["Нямаш акаунт?","Don't have an account?"],
+  ["Потребителското име трябва да е 3–20 латински букви, цифри или _.","Username must be 3–20 Latin letters, digits or _."],
+  ["Паролата трябва да е между 6 и 128 символа.","Password must be 6 to 128 characters."],
+  ["Това потребителско име вече е заето.","That username is already taken."],
+  ["Грешно потребителско име или парола.","Incorrect username or password."],
   ["Език","Language"],
 ]);
 

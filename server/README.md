@@ -11,7 +11,7 @@ Copy-Item server/.env.example server/.env
 npm.cmd --prefix server install
 ```
 
-Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` от корена в отделни терминали. Панелът е на `/account`, без регистрация и вход. Достъпът до новите сървъри се пази с бисквитка за този браузър. Изтриването ѝ губи достъпа; старите акаунти и сървъри остават в базата, но не се прехвърлят автоматично към посетители.
+Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` от корена в отделни терминали. Панелът е на `/account`. Създай акаунт на `/register` с потребителско име (3–20 латински букви, цифри или _) и парола (поне 6 символа), после влизай на `/login`. Паролите се пазят като scrypt хеш, а сесиите — в SQLite за 30 дни. Сървърите на старите анонимни посетители остават в базата, но не се прехвърлят автоматично към новите акаунти.
 ## Пускане на Debian
 
 Копирай целия проект на `192.168.0.140`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.

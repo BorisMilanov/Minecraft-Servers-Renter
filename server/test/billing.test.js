@@ -6,7 +6,7 @@ import { createBilling } from '../src/billing.js';
 
 test('Stripe checkout uses server prices and provisions once after verified payment', async () => {
   const db = openDatabase(':memory:');
-  db.prepare('INSERT INTO users VALUES (?, ?, ?)').run('user', 'test@example.com', 'hash');
+  db.prepare('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)').run('user', 'test@example.com', 'hash');
   db.prepare("INSERT INTO games (id,user_id,slug,port,state,plan) VALUES ('game','user','test',25566,'checkout','paper4')").run();
   let paid = false;
   let status = 'active';
