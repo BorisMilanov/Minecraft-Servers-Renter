@@ -1,5 +1,6 @@
 import { useLanguage } from '../language';
 import { useEffect, useState, type ReactNode } from 'react';
+import { BlockArt } from './Art';
 
 export function SiteLayout({ children, route }: {
   children: ReactNode;
@@ -26,20 +27,31 @@ export function SiteLayout({ children, route }: {
   }
   return <>
     <header className="top">
-      <a className="brand" href="/"><span aria-hidden="true" />FunMov</a>
-      <nav aria-label={t("Акаунт")}>
-        <a href="/account" aria-current={route === '/account' ? 'page' : undefined}>{t("Моите сървъри")}</a>
-        <a href="/servers/new" aria-current={route === '/servers/new' ? 'page' : undefined}>{t("Добави сървър")}</a>
-        {signedIn && <button className="nav-action" type="button" disabled={pending} onClick={logout}>{t('Изход')}</button>}
-        <button className="nav-action language-switch" type="button"
-          lang={language === 'bg' ? 'en' : 'bg'}
-          onClick={() => setLanguage(language === 'bg' ? 'en' : 'bg')}>
-          {language === 'bg' ? 'English' : 'Български'}
-        </button>
-      </nav>
+      <div className="top-inner">
+        <a className="brand" href="/"><BlockArt kind="grass" className="brand-block" />FunMov</a>
+        <nav aria-label={t("Основно меню")}>
+          <a href="/account" aria-current={route === '/account' ? 'page' : undefined}>{t("Моите сървъри")}</a>
+          <a href="/servers/new" aria-current={route === '/servers/new' ? 'page' : undefined}>{t("Добави сървър")}</a>
+          <button className="nav-action language-switch" type="button"
+            aria-label={`${t('Език')}: ${language === 'bg' ? 'English' : 'Български'}`}
+            lang={language === 'bg' ? 'en' : 'bg'}
+            onClick={() => setLanguage(language === 'bg' ? 'en' : 'bg')}>
+            <span aria-hidden="true">{language === 'bg' ? 'EN' : 'BG'}</span>
+            <span className="language-name">{language === 'bg' ? 'English' : 'Български'}</span>
+          </button>
+          {signedIn ? <button className="nav-action" type="button" disabled={pending} onClick={logout}>{t('Изход')}</button>
+            : route !== '/login' && <a className="nav-action" href="/login">{t('Вход')}</a>}
+        </nav>
+      </div>
     </header>
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <p className="error banner-error" role="alert">{error}</p>}
     {children}
-    <footer>{t("FunMov · Minecraft хостинг")}</footer>
+    <footer>
+      <div className="footer-inner">
+        <span className="brand footer-brand"><BlockArt kind="grass" className="brand-block" />FunMov</span>
+        <p>{t("FunMov · Minecraft хостинг")}</p>
+        <p className="footer-legal">{t("Не е официален продукт на Minecraft. Не е одобрен от и не е свързан с Mojang или Microsoft.")}</p>
+      </div>
+    </footer>
   </>;
 }

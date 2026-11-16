@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLanguage } from '../language';
+import { BiomeBanner } from '../components/Art';
 
 export function LoginPage() {
   const { language, t } = useLanguage();
@@ -18,15 +19,16 @@ export function LoginPage() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Login unavailable.'); }
     finally { setPending(false); }
   }
-  return <main className="auth-shell"><section className="card auth-card">
-    <h1>{t('Вход')}</h1>
+  return <main className="auth-shell"><section className="panel auth-card">
+    <div className="auth-banner"><BiomeBanner biome="spruce" /></div>
+    <h1>{t('Влез в акаунта си')}</h1>
     <form onSubmit={login}>
       <label htmlFor="username">{language === 'bg' ? 'Потребителско име' : 'Username'}</label>
       <input id="username" name="username" autoComplete="username" required />
       <label htmlFor="password">{language === 'bg' ? 'Парола' : 'Password'}</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required />
-      <button className="button" disabled={pending}>{t('Вход')}</button>
-      {error && <p className="error" role="alert">{error}</p>}
+      <button className="button button-large" disabled={pending}>{pending ? t('Изчакване…') : t('Вход')}</button>
+      {error && <p className="notice notice-error" role="alert">{t(error)}</p>}
     </form>
   </section></main>;
 }

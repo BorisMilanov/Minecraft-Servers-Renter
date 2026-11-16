@@ -1,13 +1,15 @@
 import { useLanguage } from '../language';
 import { ServerAdmin } from './ServerAdmin';
 import { useEffect, useState, type FormEvent } from 'react';
+import { BlockArt, PixelIcon } from '../components/Art';
+import { euros, lookFor, planCatalog, type Plan } from '../plans';
 
 type Dashboard = {
   games: { id: string; slug: string }[];
   enabled: boolean;
   version: string;
   billingReady: boolean;
-  plans: Record<string, { ram: number; players: number; cents: number }>;
+  plans: Record<string, Plan>;
   checkoutUrl?: string;
   game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; hasSubscription: boolean; paymentProvider: string } | null;
 };
@@ -24,6 +26,11 @@ export async function servers(path = '', body?: object, gameId = ''): Promise<Da
   return data;
 }
 
+const stateLabels = {
+  provisioning: 'Настройва се', started: 'Работи', failed: 'Грешка',
+  checkout: 'Чака плащане', suspended: 'Спрян', deleting: 'Изтрива се',
+};
+
 export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const { t } = useLanguage();
   const [data, setData] = useState<Dashboard>();
@@ -36,9 +43,13 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
     const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
     return ['free', 'paper2', 'paper4', 'paper8'].includes(requested) ? requested : 'free';
   });
+  const [deleting, setDeleting] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
+  const [copied, setCopied] = useState(false);
   const state = data?.game?.state;
-  const selectedPlan = data?.plans[plan];
-  const monthlyPrice = selectedPlan?.cents ? `€${(selectedPlan.cents / 100).toFixed(2)} / ${t("месец")}` : '';
+  const plans: Record<string, Plan> = data?.plans ?? planCatalog;
+  const selectedPlan = plans[plan];
+  const monthlyPrice = selectedPlan?.cents ? `${euros(selectedPlan.cents)} / ${t("месец")}` : '';
 
   useEffect(() => {
     let active = true;
@@ -83,59 +94,193 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
     void submit('', { slug: form.get('slug'), acceptEula: form.get('eula') === 'on', plan });
   }
 
-  return <section className="card server-panel" aria-labelledby="server-title">
-    <h2 id="server-title">{creating ? t("Създай Paper сървър") : data?.game?.slug || t("Моите сървъри")}</h2>
-    {data && (creating || data.game) && <p>PaperMC {data.version} · Java 25 · {data.plans[data.game?.plan || plan]?.ram} GB RAM · {data.plans[data.game?.plan || plan]?.players} {t("играчи")}</p>}
-    {state === 'started' && <p>{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
-      <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
-    </p>}
-    {data?.game ? <>
-      {state === 'started' && <>
-        <p>{t("Адрес за игра")}{' '}<strong>{data.game.address}</strong></p>
-        <p>{t("Въведи адреса в Minecraft Java → Multiplayer → Direct Connection.")}</p>
-        {data.game.canManageWhitelist && <ServerAdmin key={data.game.id} gameId={data.game.id} />}
-      </>}
-      <p role="status">{{
-        provisioning: t("Сървърът се настройва…"),
-        started: t("Контейнерът е стартиран. Първото зареждане на света може да отнеме няколко минути."),
-        failed: t("Настройката прекъсна."),
-        checkout: t("Завърши плащането със Stripe. Потвърждението може да отнеме до минута."),
-        suspended: t("Сървърът е спрян. Провери абонамента си."),
-        deleting: t("Изтриването е започнало. Опитай отново, за да завърши."),
-      }[data.game.state]}</p>
-      {!['checkout', 'provisioning'].includes(data.game.state) && <button className="button" disabled={pending}
-        onClick={() => {
-          const confirm = window.prompt(t("Въведи името на сървъра. Светът ще бъде изтрит, а абонаментът прекратен."));
-          if (confirm === data.game?.slug) void submit('/delete', { confirm });
-        }}>{t("Изтрий сървъра")}</button>}
-      {state === 'checkout' && data.game.paymentProvider === 'stripe' && <button className="button" disabled={pending}
-        onClick={() => void submit('/checkout', {})}>{t("Плати със Stripe")}</button>}
-      {state === 'checkout' && data.game.paymentProvider === 'stripe' && <button className="button" disabled={pending}
-        onClick={() => void submit('/cancel-checkout', {})}>{t("Откажи поръчката")}</button>}
-      {data.game.hasSubscription && <button className="button" disabled={pending}
-        onClick={() => void submit('/billing', {})}>{t("Управление на абонамента")}</button>}
-      {state === 'failed' && <button className="button" disabled={pending || !data.enabled}
-        onClick={() => void submit('/retry', {})}>{t("Опитай отново")}</button>}
-    </> : creating ? <form onSubmit={create}>
-      <label htmlFor="hosting-plan">{t("Хостинг план")}</label>
-      <select id="hosting-plan" disabled={!data || pending} value={data ? plan : ''} onChange={(event) => setPlan(event.target.value)}>
-        {!data && <option value="">{t("Проверяваме дали хостингът е достъпен…")}</option>}
-        {Object.entries(data?.plans || {}).map(([id, item]) => <option key={id} value={id}>
-          {item.ram} GB · {item.players} {t("играчи")} · {item.cents === 0 ? t("Безплатно") : `€${(item.cents / 100).toFixed(2)} / ${t("месец")}`}
-        </option>)}
-      </select>
-      <label htmlFor="game-slug">{t("Име на сървъра")}</label>
-      <input id="game-slug" name="slug" placeholder="game" required minLength={3} maxLength={24} />
-      <label className="eula"><input type="checkbox" name="eula" required />
-        <span>{t("Приемам")}{' '}<a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">Minecraft EULA</a>.</span>
-      </label>
-      <button className="button" disabled={pending || !!connectionError || !data?.enabled || (plan !== 'free' && !data.billingReady)}>{pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : plan === 'free' ? t("Създай сървър") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}</button>
-      {data && plan !== 'free' && !data.billingReady && <p role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
-      {data && !data.enabled && <p role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
-      {!data && !error && <p role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
-    </form> : <p role="status">{t(data ? "Все още нямаш сървъри." : "Проверяваме дали хостингът е достъпен…")}</p>}
-    {(error || connectionError) && <p className="error" role="alert">{t(error || connectionError)}{(!data || state === 'provisioning') && <> <button
-      className="button" onClick={() => { setError(''); setRefresh((value) => value + 1); }}>{t("Обнови")}</button></>}</p>}
-  </section>;
-}
+  async function copyAddress(address: string) {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { /* The address stays selectable when the clipboard is blocked. */ }
+  }
 
+  const problem = (error || connectionError) && <div className="notice notice-error" role="alert">
+    <span>{t(error || connectionError)}</span>
+    {(!data || state === 'provisioning') && <button className="button button-small button-secondary" type="button"
+      onClick={() => { setError(''); setRefresh((value) => value + 1); }}>{t("Обнови")}</button>}
+  </div>;
+
+  if (creating) {
+    const look = lookFor(plan);
+    const blocked = pending || !!connectionError || !data?.enabled || (plan !== 'free' && !data.billingReady);
+    return <div className="page create-page">
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">{t("Нов сървър")}</p>
+          <h1>{t("Създай Paper сървър")}</h1>
+          <p>{t("Избери план, дай име на света и приеми EULA.")}</p>
+        </div>
+      </header>
+      <div className="create-layout">
+        <form id="create-server" className="create-form" onSubmit={create}>
+          <fieldset className="panel" disabled={!data || pending}>
+            <legend className="panel-title">{t("Хостинг план")}</legend>
+            <div className="plan-options">
+              {Object.entries(plans).map(([id, item]) => {
+                const option = lookFor(id);
+                return <label className={`plan-option plan-${option.block}`} key={id}>
+                  <input type="radio" name="plan" value={id} checked={plan === id} onChange={() => setPlan(id)} />
+                  <BlockArt kind={option.block} className="plan-option-block" />
+                  <span className="plan-option-text">
+                    <strong>{t(option.name)}</strong>
+                    <span>{item.ram} GB RAM · {item.players} {t("играчи")}</span>
+                    <span className="plan-option-price">{item.cents === 0 ? t("Безплатно") : `${euros(item.cents)} / ${t("месец")}`}</span>
+                  </span>
+                  <span className="plan-option-check" aria-hidden="true"><PixelIcon name="check" /></span>
+                  {plan === id && <span className="visually-hidden">{t("Избран")}</span>}
+                </label>;
+              })}
+            </div>
+          </fieldset>
+          <div className="panel">
+            <label className="panel-title" htmlFor="game-slug">{t("Име на сървъра")}</label>
+            <input id="game-slug" name="slug" placeholder="game" required minLength={3} maxLength={24}
+              autoComplete="off" spellCheck={false} aria-describedby="slug-hint" disabled={pending} />
+            <p id="slug-hint" className="hint">{t("Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.")}</p>
+            <label className="eula">
+              <input type="checkbox" name="eula" required disabled={pending} />
+              <span>{t("Приемам")}{' '}<a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">Minecraft EULA</a>.</span>
+            </label>
+          </div>
+        </form>
+        <aside className="panel summary" aria-labelledby="summary-title">
+          <h2 id="summary-title" className="panel-title">{t("Избран план")}</h2>
+          <div className="summary-plan">
+            <BlockArt kind={look.block} className="summary-block" />
+            <div>
+              <strong>{t(look.name)}</strong>
+              <span>PaperMC{data ? ` ${data.version}` : ''} · Java 25</span>
+            </div>
+          </div>
+          <dl className="summary-specs">
+            <div><dt>{t("Памет")}</dt><dd>{selectedPlan?.ram} GB RAM</dd></div>
+            <div><dt>{t("Играчи")}</dt><dd>{selectedPlan?.players}</dd></div>
+          </dl>
+          <div className="summary-total">
+            <span>{t("Общо на месец")}</span>
+            <strong>{selectedPlan?.cents ? euros(selectedPlan.cents) : t("Безплатно")}</strong>
+          </div>
+          <p className="hint">{plan === 'free' ? t("Не е нужно плащане.") : t("Ще бъдеш пренасочен към Stripe за плащане.")}</p>
+          <button className="button button-large summary-submit" form="create-server" disabled={blocked}>
+            {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : plan === 'free' ? t("Създай сървър") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}
+          </button>
+          {data && plan !== 'free' && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
+          {data && !data.enabled && <p className="notice" role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
+          {!data && !error && <p className="hint" role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
+          {problem}
+        </aside>
+      </div>
+    </div>;
+  }
+
+  const game = data?.game;
+  if (!game) return <div className="page">
+    <a className="back-link" href="/account">{t("← Моите сървъри")}</a>
+    <div className="state-card">
+      <div><h2 role="status">{t(data ? "Все още нямаш сървъри." : "Проверяваме дали хостингът е достъпен…")}</h2>
+        {data && <a className="button" href="/servers/new">{t("Създай първия си сървър")}</a>}</div>
+    </div>
+    {problem}
+  </div>;
+
+  const gamePlan = data.plans[game.plan];
+  const look = lookFor(game.plan);
+  const canDelete = !['checkout', 'provisioning'].includes(game.state);
+  const isStripeCheckout = state === 'checkout' && game.paymentProvider === 'stripe';
+  return <div className="page manage-page">
+    <a className="back-link" href="/account">{t("← Моите сървъри")}</a>
+    <header className="panel manage-header" aria-labelledby="server-title">
+      <BlockArt kind={look.block} className="manage-block" />
+      <div className="manage-identity">
+        <span className={`status status-${game.state}`}>{t(stateLabels[game.state])}</span>
+        <h1 id="server-title">{game.slug}</h1>
+        <p>PaperMC {data.version} · Java 25{gamePlan && ` · ${gamePlan.ram} GB RAM · ${gamePlan.players} ${t("играчи")}`}</p>
+      </div>
+      <div className="connection">
+        <span className="connection-label">{t("Адрес за игра")}</span>
+        {state === 'started' ? <>
+          <div className="connection-row">
+            <code className="address">{game.address}</code>
+            <button className="button button-small" type="button" onClick={() => void copyAddress(game.address)}>
+              {copied ? t("Копирано") : t("Копирай")}
+            </button>
+          </div>
+          <p className="hint">{t("Въведи адреса в Minecraft Java → Multiplayer → Direct Connection.")}</p>
+        </> : <p className="hint">{t("Адресът ще се появи, когато сървърът работи.")}</p>}
+      </div>
+    </header>
+    <p className="notice" role="status">{{
+      provisioning: t("Сървърът се настройва…"),
+      started: t("Контейнерът е стартиран. Първото зареждане на света може да отнеме няколко минути."),
+      failed: t("Настройката прекъсна."),
+      checkout: t("Завърши плащането със Stripe. Потвърждението може да отнеме до минута."),
+      suspended: t("Сървърът е спрян. Провери абонамента си."),
+      deleting: t("Изтриването е започнало. Опитай отново, за да завърши."),
+    }[game.state]}</p>
+    {problem}
+    <div className="manage-grid">
+      <section className="panel manage-whitelist" aria-labelledby="whitelist-title">
+        <h2 id="whitelist-title" className="panel-title">Whitelist</h2>
+        {state !== 'started' ? <p className="hint">{t("Whitelist е достъпен, когато сървърът работи.")}</p>
+          : game.canManageWhitelist ? <ServerAdmin key={game.id} gameId={game.id} />
+          : <p className="hint">{t("Управлението на whitelist е недостъпно.")}</p>}
+      </section>
+      <div className="manage-side">
+        <section className="panel" aria-labelledby="billing-title">
+          <h2 id="billing-title" className="panel-title">{t("Плащане")}</h2>
+          <dl className="summary-specs">
+            <div><dt>{t("План")}</dt><dd>{t(look.name)}</dd></div>
+            <div><dt>{t("Общо на месец")}</dt><dd>{gamePlan?.cents ? euros(gamePlan.cents) : t("Безплатно")}</dd></div>
+          </dl>
+          {!gamePlan?.cents && !game.hasSubscription && <p className="hint">{t("Безплатен план, без плащане.")}</p>}
+          {game.hasSubscription && <p className="hint">{t("Абонаментът се управлява в Stripe.")}</p>}
+          <div className="button-row">
+            {isStripeCheckout && <button className="button" type="button" disabled={pending}
+              onClick={() => void submit('/checkout', {})}>{t("Плати със Stripe")}</button>}
+            {game.hasSubscription && <button className="button button-secondary" type="button" disabled={pending}
+              onClick={() => void submit('/billing', {})}>{t("Управление на абонамента")}</button>}
+            {isStripeCheckout && <button className="button button-danger-quiet" type="button" disabled={pending}
+              onClick={() => void submit('/cancel-checkout', {})}>{t("Откажи поръчката")}</button>}
+          </div>
+        </section>
+        <section className="panel" aria-labelledby="actions-title">
+          <h2 id="actions-title" className="panel-title">{t("Действия")}</h2>
+          <div className="button-row">
+            {state === 'failed' && <button className="button" type="button" disabled={pending || !data.enabled}
+              onClick={() => void submit('/retry', {})}>{t("Опитай отново")}</button>}
+            <button className="button button-secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>{t("Обнови")}</button>
+          </div>
+          {state === 'started' && <p className="hint">{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
+            <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
+          </p>}
+        </section>
+        {canDelete && <section className="panel danger-zone" aria-labelledby="danger-title">
+          <h2 id="danger-title" className="panel-title">{t("Опасна зона")}</h2>
+          <p className="hint">{t("Изтриването е необратимо. Светът се изтрива, а абонаментът се прекратява.")}</p>
+          {!deleting ? <button className="button button-danger" type="button" disabled={pending}
+            onClick={() => setDeleting(true)}>{t("Изтрий сървъра")}</button>
+            : <form className="delete-confirm" onSubmit={(event) => {
+              event.preventDefault();
+              if (confirmName === game.slug) void submit('/delete', { confirm: confirmName });
+            }}>
+              <label htmlFor="delete-confirm">{t("Напиши името на сървъра за потвърждение")}: <code>{game.slug}</code></label>
+              <input id="delete-confirm" value={confirmName} onChange={(event) => setConfirmName(event.target.value)}
+                autoComplete="off" spellCheck={false} autoFocus />
+              <div className="button-row">
+                <button className="button button-danger" disabled={pending || confirmName !== game.slug}>{t("Изтрий завинаги")}</button>
+                <button className="button button-secondary" type="button" onClick={() => { setDeleting(false); setConfirmName(''); }}>{t("Отказ")}</button>
+              </div>
+            </form>}
+        </section>}
+      </div>
+    </div>
+  </div>;
+}

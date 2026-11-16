@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLanguage } from '../language';
+import { PlayerHead } from '../components/Art';
 
 async function loadPlayers(gameId: string, signal?: AbortSignal): Promise<string[]> {
   const response = await fetch(`/api/servers/whitelist?gameId=${encodeURIComponent(gameId)}`, { signal });
@@ -58,29 +59,33 @@ export function ServerAdmin({ gameId }: { gameId: string }) {
     if (button) void send(button.value, new FormData(event.currentTarget).get('player'));
   }
 
-  return <section aria-label={t('Управление на сървъра')}>
-    <h3>{t('Управление на сървъра')}</h3>
-    <form onSubmit={edit}>
+  return <div className="whitelist">
+    <form onSubmit={edit} className="whitelist-form">
       <label htmlFor="whitelist-player">{t('Minecraft име на играча')}</label>
-      <input id="whitelist-player" name="player" required pattern="[A-Za-z0-9_]{3,16}" maxLength={16} />
-      <div className="server-admin-actions">
+      <div className="input-row">
+        <input id="whitelist-player" name="player" required pattern="[A-Za-z0-9_]{3,16}" maxLength={16}
+          autoComplete="off" spellCheck={false} aria-describedby="whitelist-hint" />
         <button className="button" value="add" disabled={pending}>{t('Добави в whitelist')}</button>
-        <button className="button" type="button" disabled={pending} onClick={() => void send('on')}>{t('Включи whitelist')}</button>
-        <button className="button" type="button" disabled={pending} onClick={() => void send('off')}>{t('Изключи whitelist')}</button>
       </div>
+      <p id="whitelist-hint" className="hint">{t('Само Java имена: 3–16 латински букви, цифри или _.')}</p>
     </form>
-    <p role="status">{t(message)}</p>
-    <h4>Whitelist</h4>
-    {listError ? <p role="alert">{t('Whitelist не можа да се зареди.')}</p> :
-      players === undefined ? <p>{t('Зареждане…')}</p> :
-      players.length === 0 ? <p>{t('Няма играчи в whitelist.')}</p> :
+    <div className="button-row" role="group" aria-label="Whitelist">
+      <button className="button button-secondary" type="button" disabled={pending} onClick={() => void send('on')}>{t('Включи whitelist')}</button>
+      <button className="button button-secondary" type="button" disabled={pending} onClick={() => void send('off')}>{t('Изключи whitelist')}</button>
+    </div>
+    <p className="hint whitelist-message" role="status">{t(message)}</p>
+    <h3 className="subheading">{t('Играчи в whitelist')}{players && players.length > 0 && <span className="count">{players.length}</span>}</h3>
+    {listError ? <p className="notice notice-error" role="alert">{t('Whitelist не можа да се зареди.')}</p> :
+      players === undefined ? <p className="hint">{t('Зареждане…')}</p> :
+      players.length === 0 ? <p className="hint">{t('Няма играчи в whitelist.')}</p> :
       <ul className="whitelist-players">
         {players.map((player) => <li key={player}>
-          <span>{player}</span>
-          <button type="button" className="button" disabled={pending}
+          <PlayerHead name={player} />
+          <span className="player-name">{player}</span>
+          <button type="button" className="button button-small button-danger-quiet" disabled={pending}
             aria-label={`${t('Премахни от whitelist')} ${player}`}
-            onClick={() => void send('remove', player)}>×</button>
+            onClick={() => void send('remove', player)}><span aria-hidden="true">×</span></button>
         </li>)}
       </ul>}
-  </section>;
+  </div>;
 }
