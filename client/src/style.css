@@ -114,3 +114,33 @@ h1, h2 { font-family: "Archivo Black", "Arial Black", system-ui, sans-serif; let
   .home { grid-template-columns: 1fr; }
   .hero-art { grid-row: 1; min-height: 0; aspect-ratio: 16 / 10; }
 }
+
+/* Illustrated Minecraft server library. */
+.worlds-page { width: min(100% - 36px, 1120px); }
+.worlds-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+.worlds-heading h1 { font-size: clamp(2rem, 5vw, 3.2rem); text-shadow: 0 4px #0d130d; }
+.worlds-heading p:not(.eyebrow) { color: var(--muted); line-height: 1.5; }
+.worlds-count { display: grid; gap: 4px; text-align: right; font-size: 2.5rem; font-weight: 800; color: var(--green); }
+.worlds-count span { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.worlds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 26px; }
+.world-card { --accent: #c3f461; overflow: hidden; border: 1px solid #465840; border-bottom: 5px solid #0b120e; background: #1c2a21; box-shadow: 0 9px 24px #0003; transition: transform .18s ease, border-color .18s ease; }
+.world-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+.world-banner { height: 200px; position: relative; background: linear-gradient(0deg, #122319dd, transparent 65%), url('./assets/paper-adventurer.webp') center 48% / cover; border-bottom: 4px solid var(--accent); image-rendering: auto; }
+.world-theme-1 { --accent: #81deeb; }
+.world-theme-1 .world-banner { background-position: center, 85% 35%; }
+.world-theme-2 { --accent: #d2afff; }
+.world-theme-2 .world-banner { background-position: center, 25% 65%; }
+.world-edition { position: absolute; top: 16px; left: 16px; background: #142017e8; padding: 7px 10px; border: 1px solid #ffffff45; font-size: .65rem; font-weight: 800; letter-spacing: .12em; }
+.world-number { position: absolute; bottom: 15px; right: 18px; color: #fff; font: 700 .7rem monospace; letter-spacing: .12em; }
+.world-content { padding: 24px; }
+.world-identity { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.world-identity > div { min-width: 0; }
+.world-type { margin: 0 0 8px; font-size: .65rem; letter-spacing: .15em; font-weight: 750; color: var(--accent); }
+.world-card h2 { font-size: 1.6rem; line-height: 1.2; overflow-wrap: anywhere; }
+.world-block { flex: 0 0 40px; height: 42px; background: linear-gradient(#a5dc64 0 18%, #578a3d 18% 35%, #8c5d3a 35% 65%, #67422c 65%); box-shadow: inset -9px 0 #0003, inset 4px 4px #ffffff20, 4px 4px #0c1710; }
+.world-features { display: flex; flex-wrap: wrap; gap: 10px; margin: 23px 0; color: #c3d0c3; font-size: .75rem; }
+.world-features span { background: #111e17; border: 1px solid #354b3a; padding: 7px 10px; }
+.world-manage { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; font-size: .9rem; }
+.world-manage span { font-size: 1.25rem; }
+@media (max-width: 480px) { .worlds-count { display: none; } .world-banner { height: 180px; } }
+@media (prefers-reduced-motion: reduce) { .world-card { transition: none; } .world-card:hover { transform: none; } }

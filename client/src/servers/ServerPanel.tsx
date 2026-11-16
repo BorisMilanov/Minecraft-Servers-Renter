@@ -31,7 +31,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const [error, setError] = useState('');
   const [connectionError, setConnectionError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [gameId, setGameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
+  const [gameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
   const [plan, setPlan] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
     return ['free', 'paper2', 'paper4', 'paper8'].includes(requested) ? requested : 'free';
@@ -84,16 +84,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   }
 
   return <section className="card server-panel" aria-labelledby="server-title">
-    {creating ? <a href="/account">← {t("Моите сървъри")}</a> : <>
-    <a href="/account">← {t("Моите сървъри")}</a>
-    <a className="button" href="/servers/new">{t("Добави сървър")}</a>
-    {!!data?.games.length && <><label htmlFor="server-selection">{t("Моите сървъри")}</label>
-    <select id="server-selection" disabled={pending} value={gameId || data?.game?.id || 'new'}
-      onChange={(event) => { setGameId(event.target.value); setData(undefined); setError(''); }}>
-      {data?.games.map((game) => <option key={game.id} value={game.id}>{game.slug}</option>)}
-    </select></>}
-    </>}
-    <h2 id="server-title">{creating ? t("Създай Paper сървър") : t("Моите сървъри")}</h2>
+    <h2 id="server-title">{creating ? t("Създай Paper сървър") : data?.game?.slug || t("Моите сървъри")}</h2>
     {data && (creating || data.game) && <p>PaperMC {data.version} · Java 25 · {data.plans[data.game?.plan || plan]?.ram} GB RAM · {data.plans[data.game?.plan || plan]?.players} {t("играчи")}</p>}
     {state === 'started' && <p>{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
       <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
