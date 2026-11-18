@@ -18,7 +18,7 @@ function checkoutUnavailable(res, error) {
 export function gameRoutes(db, env) {
   const router = Router();
   const host = minecraft(env);
-  const first = Number(env.GAME_PORT_START || 25566);
+  const first = Number(env.GAME_PORT_START || 25567);
   const last = Number(env.GAME_PORT_END || 25570);
   if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1024 || last > 65535 || last < first) {
     throw new Error('Invalid Minecraft port range.');

@@ -77,7 +77,7 @@ export function minecraft(env, run = docker, request = fetch) {
         if (!stdout.trim()) {
           await command([
             'container', 'create', '--name', name, '--label', `funmov.game=${id}`,
-            '--restart', 'unless-stopped', '--memory', `${plan.ram}g`, '--memory-swap', `${plan.ram}g`,
+            '--restart', 'unless-stopped', '--memory', `${plan.ram * 1024}m`, '--memory-swap', `${plan.ram * 1024}m`,
             '--cpus', '1.5', '--pids-limit', '256', '--security-opt', 'no-new-privileges',
             '--log-driver', 'local', '--publish', `${host}:${port}:25565/tcp`,
             '--mount', `type=volume,source=${name},target=/data`,

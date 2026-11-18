@@ -105,7 +105,7 @@ const english = new Map<string, string>([
   ["Този имейл вече има акаунт.","An account already exists for this email."],
   ["Грешен имейл или парола.","Incorrect email or password."],
   ["FunMov — Minecraft хостинг","FunMov — Minecraft hosting"],
-  ["Безплатен Minecraft Java хостинг с 4 GB RAM от FunMov.","Free Minecraft Java hosting with 4 GB of RAM from FunMov."],
+  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.","Free Minecraft Java hosting with 1.5 GB of RAM from FunMov."],
   // Redesign
   ["Наеми Minecraft сървър","Rent a Minecraft server"],
   ["Създай Paper сървър за Minecraft Java Edition, добави плъгини и играй с приятели.","Create a Paper server for Minecraft Java Edition, add plugins and play with friends."],
@@ -204,7 +204,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language;
     document.title = t('FunMov — Minecraft хостинг');
     document.querySelector('meta[name="description"]')?.setAttribute(
-      'content', t('Безплатен Minecraft Java хостинг с 4 GB RAM от FunMov.'),
+      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.'),
     );
     try { localStorage.setItem('funmov-language', language); }
     catch { /* The switch still works when storage is unavailable. */ }

@@ -5,7 +5,7 @@ export type BlockKind = 'grass' | 'copper' | 'amethyst' | 'diamond';
 // Mirrors server/src/plans.js. The home page is public and /api/servers needs a
 // session, so this catalog is shown until the API returns the live plans.
 export const planCatalog: Record<PlanId, Plan> = {
-  free: { ram: 4, players: 8, cents: 0 },
+  free: { ram: 1.5, players: 8, cents: 0 },
   paper2: { ram: 2, players: 8, cents: 200 },
   paper4: { ram: 4, players: 16, cents: 420 },
   paper8: { ram: 8, players: 32, cents: 1000 },
