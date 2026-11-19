@@ -4,7 +4,9 @@
       "Bash(node --test)",
       "Read(//d/MAIN WORK/Minecraft/**)",
       "Bash(node node_modules/typescript/bin/tsc --noEmit)",
-      "Bash(node node_modules/vite/bin/vite.js build)"
+      "Bash(node node_modules/vite/bin/vite.js build)",
+      "PowerShell($node=\\(Get-Command node\\).Source; Write-Output $node; $env:Path = \\(Split-Path $node\\) + ';' + $env:Path; Push-Location client; npm run build; Write-Output \"client exit=$LASTEXITCODE\"; Pop-Location; Push-Location server; npm test; Write-Output \"server exit=$LASTEXITCODE\"; Pop-Location)",
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location client; npm ci --no-audit --no-fund; npm run build; Write-Output \"client exit=$LASTEXITCODE\"; Pop-Location; git status --short)"
     ]
   }
 }
