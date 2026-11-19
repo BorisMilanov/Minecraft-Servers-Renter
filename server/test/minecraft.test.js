@@ -32,12 +32,12 @@ test('provisions one Docker container and one SRV record across retries', async 
   assert.equal(minecraft({ MINECRAFT_VERSION: '1.21.11' }).version, '26.3');
   assert.ok(args.some((command) => command.includes('create') && command.includes('TYPE=PAPER')));
   assert.equal(args.filter((command) => command.includes('start')).length, 1);
-  assert.ok(args.some((command) => command.includes('192.168.0.140:25566:25565/tcp')));
+  assert.ok(args.some((command) => command.includes('192.168.0.160:25566:25565/tcp')));
   assert.equal(record.name, '_minecraft._tcp.game.funmov.uk');
   assert.equal(record.data.port, game.port);
   assert.equal(service.address(game), 'game.funmov.uk');
-  assert.equal(minecraft({}).address(game), '192.168.0.140:25566');
-  assert.equal(minecraft({ CF_ZONE_ID: 'zone', CF_DNS_TOKEN: 'token' }).address(game), '192.168.0.140:25566');
+  assert.equal(minecraft({}).address(game), '192.168.0.160:25566');
+  assert.equal(minecraft({ CF_ZONE_ID: 'zone', CF_DNS_TOKEN: 'token' }).address(game), '192.168.0.160:25566');
   assert.ok(validSlug('game'));
   assert.equal(validSlug('mc-node'), false);
 });

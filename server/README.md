@@ -1,6 +1,6 @@
 # FunMov API
 
-Express и SQLite за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Paper инстанция за Minecraft Java през MCSManager на Debian `192.168.0.140`.
+Express и SQLite за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Paper инстанция за Minecraft Java през MCSManager на Debian `192.168.0.160`.
 
 ## Локална разработка
 
@@ -14,7 +14,7 @@ npm.cmd --prefix server install
 Стартирай `npm.cmd --prefix server start` и `npm.cmd --prefix client run dev` от корена в отделни терминали. Панелът е на `/account`. Създай акаунт на `/register` с потребителско име (3–20 латински букви, цифри или _) и парола (поне 6 символа), после влизай на `/login`. Паролите се пазят като scrypt хеш, а сесиите — в SQLite за 30 дни. Сървърите на старите анонимни посетители остават в базата, но не се прехвърлят автоматично към новите акаунти.
 ## Пускане на Debian
 
-Копирай целия проект на `192.168.0.140`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.
+Копирай целия проект на `192.168.0.160`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.
 
 MCSManager монтира работната директория на всяка инстанция в `/data` на игровия контейнер. Ако daemon работи в контейнер, настрой `MCSM_DOCKER_WORKSPACE_PATH` според пътя към `InstanceData` на Debian хоста. Ако стара FunMov инстанция връща `Duplicate mount point: /data`, повторният опит премахва старото допълнително монтиране при разпозната грешка. Старите директории остават на диска.
 
@@ -31,26 +31,26 @@ npm --prefix client run build
 
 ### Тест през локалната мрежа
 
-На Debian провери, че интерфейсът има адрес `192.168.0.140` с `ip -4 -br addr` и че MCSManager вижда Docker на избрания daemon. След настройването на ключовете добави в `server/.env`:
+На Debian провери, че интерфейсът има адрес `192.168.0.160` с `ip -4 -br addr` и че MCSManager вижда Docker на избрания daemon. След настройването на ключовете добави в `server/.env`:
 
 ```dotenv
-HOST=192.168.0.140
+HOST=192.168.0.160
 PORT=3000
 SECURE_COOKIE=false
 MINECRAFT_ENABLED=true
-GAME_HOST=192.168.0.140
+GAME_HOST=192.168.0.160
 GAME_ADDRESS_MODE=ip
 ```
 
 Това е настройка за HTTP тест в доверената LAN. Остави Cloudflare променливите празни за директни LAN адреси. Ако има firewall, разреши TCP `3000` и `25566–25570` от локалната мрежа. Не пренасочвай API порт `3000` от интернет.
 
-Стартирай API на Debian с `npm --prefix server start`. Ако си изградил React на Debian, отвори `http://192.168.0.140:3000`. За разработка от Windows стартирай `npm.cmd --prefix client run dev:lan` от корена и отвори адреса, който Vite показва. Регистрацията, входът и Minecraft заявките използват една и съща SQLite база на Debian.
+Стартирай API на Debian с `npm --prefix server start`. Ако си изградил React на Debian, отвори `http://192.168.0.160:3000`. За разработка от Windows стартирай `npm.cmd --prefix client run dev:lan` от корена и отвори адреса, който Vite показва. Регистрацията, входът и Minecraft заявките използват една и съща SQLite база на Debian.
 
-Отвори **Моят акаунт → Моят Minecraft сървър**, въведи име, приеми EULA и избери **Създай сървър**. След първото зареждане въведи показания адрес, например `192.168.0.140:25566`, в **Minecraft Java → Multiplayer → Direct Connection**. Използвай версията, показана в акаунта.
+Отвори **Моят акаунт → Моят Minecraft сървър**, въведи име, приеми EULA и избери **Създай сървър**. След първото зареждане въведи показания адрес, например `192.168.0.160:25566`, в **Minecraft Java → Multiplayer → Direct Connection**. Използвай версията, показана в акаунта.
 
 ### Публични адреси
 
-Портовете по подразбиране са TCP `25566–25570`. Резервирай диапазона за FunMov и го пренасочи на ER605 към същите портове на `192.168.0.140` за достъп отвън. За LAN порталът показва адрес като `192.168.0.140:25566`.
+Портовете по подразбиране са TCP `25566–25570`. Резервирай диапазона за FunMov и го пренасочи на ER605 към същите портове на `192.168.0.160` за достъп отвън. За LAN порталът показва адрес като `192.168.0.160:25566`.
 
 За адреси като `game.funmov.uk` задай `GAME_ADDRESS_MODE=domain`, създай Cloudflare DNS-only A запис `mc-node.funmov.uk` към публичния IPv4 на рутера и попълни `CF_ZONE_ID` и `CF_DNS_TOKEN` с DNS Edit за `funmov.uk`. API добавя SRV запис с порта на всеки сървър. Играчът въвежда само `game.funmov.uk` в Java Edition. При локална връзка през публичното име е нужен NAT loopback или локален DNS за `mc-node.funmov.uk`.
 

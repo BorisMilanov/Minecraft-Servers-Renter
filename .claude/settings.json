@@ -6,7 +6,12 @@
       "Bash(node node_modules/typescript/bin/tsc --noEmit)",
       "Bash(node node_modules/vite/bin/vite.js build)",
       "PowerShell($node=\\(Get-Command node\\).Source; Write-Output $node; $env:Path = \\(Split-Path $node\\) + ';' + $env:Path; Push-Location client; npm run build; Write-Output \"client exit=$LASTEXITCODE\"; Pop-Location; Push-Location server; npm test; Write-Output \"server exit=$LASTEXITCODE\"; Pop-Location)",
-      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location client; npm ci --no-audit --no-fund; npm run build; Write-Output \"client exit=$LASTEXITCODE\"; Pop-Location; git status --short)"
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location client; npm ci --no-audit --no-fund; npm run build; Write-Output \"client exit=$LASTEXITCODE\"; Pop-Location; git status --short)",
+      "PowerShell(git ls-files client server | Where-Object { Select-String -Path $_ -Pattern '192\\\\.168\\\\.0\\\\.' -Quiet }; git check-ignore -v server/.env)",
+      "PowerShell(git log -p --format='--- %h %s' -- client/.env.lan)",
+      "PowerShell(node -e \"const fs=require\\('fs'\\);for\\(const f of process.argv.slice\\(1\\)\\){const m=fs.readFileSync\\(f,'utf8'\\).match\\(/192\\\\.168\\\\.0\\\\.\\\\d+/g\\)||[];console.log\\(f,m.join\\(' '\\)\\)}\" server/.env.example server/README.md server/src/minecraft.js server/test/minecraft.test.js)",
+      "PowerShell(node -e \"const fs=require\\('fs'\\);for\\(const f of process.argv.slice\\(1\\)\\){const s=fs.readFileSync\\(f,'utf8'\\);const t=s.replace\\(/192\\\\.168\\\\.0\\\\.140/g,'192.168.0.160'\\).replace\\(/http:\\\\/\\\\/127\\\\.0\\\\.0\\\\.1:3000/g,f.endsWith\\('.env.lan'\\)?'http://192.168.0.160:3000':'$&'\\);fs.writeFileSync\\(f,t\\);}\" server/.env.example server/README.md server/src/minecraft.js server/test/minecraft.test.js client/.env.lan; git diff --stat; Select-String -Path server/.env.example,server/README.md,server/src/minecraft.js,server/test/minecraft.test.js,client/.env.lan -Pattern '192\\\\.168\\\\.0\\\\.140' | Measure-Object | ForEach-Object Count)",
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location server; npm test; Write-Output \"exit=$LASTEXITCODE\"; Pop-Location; git diff -- client/.env.lan server/src/minecraft.js)"
     ]
   }
 }

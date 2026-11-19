@@ -13,7 +13,7 @@ export function validSlug(slug, target) {
 export function minecraft(env, run = docker, request = fetch) {
   const target = (env.GAME_DNS_TARGET || 'mc-node.funmov.uk').toLowerCase().replace(/\.$/, '');
   const version = '26.3';
-  const host = env.GAME_HOST || '192.168.0.140';
+  const host = env.GAME_HOST || '192.168.0.160';
   const addressMode = env.GAME_ADDRESS_MODE || 'ip';
   if (!['ip', 'domain'].includes(addressMode)) throw new Error('Invalid GAME_ADDRESS_MODE.');
   const dns = addressMode === 'domain';
