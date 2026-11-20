@@ -11,7 +11,11 @@
       "PowerShell(git log -p --format='--- %h %s' -- client/.env.lan)",
       "PowerShell(node -e \"const fs=require\\('fs'\\);for\\(const f of process.argv.slice\\(1\\)\\){const m=fs.readFileSync\\(f,'utf8'\\).match\\(/192\\\\.168\\\\.0\\\\.\\\\d+/g\\)||[];console.log\\(f,m.join\\(' '\\)\\)}\" server/.env.example server/README.md server/src/minecraft.js server/test/minecraft.test.js)",
       "PowerShell(node -e \"const fs=require\\('fs'\\);for\\(const f of process.argv.slice\\(1\\)\\){const s=fs.readFileSync\\(f,'utf8'\\);const t=s.replace\\(/192\\\\.168\\\\.0\\\\.140/g,'192.168.0.160'\\).replace\\(/http:\\\\/\\\\/127\\\\.0\\\\.0\\\\.1:3000/g,f.endsWith\\('.env.lan'\\)?'http://192.168.0.160:3000':'$&'\\);fs.writeFileSync\\(f,t\\);}\" server/.env.example server/README.md server/src/minecraft.js server/test/minecraft.test.js client/.env.lan; git diff --stat; Select-String -Path server/.env.example,server/README.md,server/src/minecraft.js,server/test/minecraft.test.js,client/.env.lan -Pattern '192\\\\.168\\\\.0\\\\.140' | Measure-Object | ForEach-Object Count)",
-      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location server; npm test; Write-Output \"exit=$LASTEXITCODE\"; Pop-Location; git diff -- client/.env.lan server/src/minecraft.js)"
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; Push-Location server; npm test; Write-Output \"exit=$LASTEXITCODE\"; Pop-Location; git diff -- client/.env.lan server/src/minecraft.js)",
+      "PowerShell(gh repo view BorisMilanov/Minecraft-Servers-Renter --json visibility,defaultBranchRef 2>&1)",
+      "PowerShell(gh api repos/BorisMilanov/Minecraft-Servers-Renter/actions/runners --jq '.runners[] | {name,status,labels:[.labels[].name]}' 2>&1)",
+      "PowerShell(try { \\(Invoke-RestMethod https://api.github.com/repos/BorisMilanov/Minecraft-Servers-Renter -Headers @{'User-Agent'='repo-check'}\\) | Select-Object visibility, default_branch } catch { Write-Output \"Not visible publicly: $\\($_.Exception.Message\\)\" })",
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })"
     ]
   }
 }

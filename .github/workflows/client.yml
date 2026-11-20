@@ -1,5 +1,9 @@
-# Client CI: type-checks and builds the Vite/React app in client/.
-# Deployment stays in the Jenkinsfile; this workflow only verifies the build.
+# Client CI/CD: builds the Vite/React app in client/ on GitHub, then deploys
+# client/dist to the Debian host (192.168.0.160) through a self-hosted runner.
+#
+# 192.168.0.160 is a private LAN address, so GitHub's hosted runners cannot
+# reach it. The deploy job runs on a self-hosted runner installed on that
+# machine with the labels: self-hosted, linux, funmov.
 name: Client
 
 on:
@@ -57,3 +61,55 @@ jobs:
           path: client/dist/
           retention-days: 7
           if-no-files-found: error
+
+  deploy:
+    name: Deploy to 192.168.0.160
+    needs: build
+    # Only deploy from main: pushes and manual runs, never pull requests.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, funmov]
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: funmov-client-deploy
+      cancel-in-progress: false
+    env:
+      # Express serves the front end from <release>/client/dist.
+      TARGET: /opt/funmov/current/client/dist
+      SITE_URL: http://192.168.0.160:3000/
+
+    steps:
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: dist
+
+      - name: Copy files into the live release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -d "$(dirname "$TARGET")" ]; then
+            echo "::error::$(dirname "$TARGET") does not exist. Deploy the server (Jenkins) once before deploying the client."
+            exit 1
+          fi
+          mkdir -p "$TARGET"
+          # --delay-updates swaps all files in at the end, so visitors do not
+          # get a new index.html that points at assets not yet copied.
+          rsync -a --delete-delay --delay-updates dist/ "$TARGET/"
+          chmod -R g+rX,o+rX "$TARGET"
+          echo "Deployed $(find "$TARGET" -type f | wc -l) files to $TARGET"
+
+      - name: Check the site serves the new build
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in $(seq 1 10); do
+            if curl -fsS "$SITE_URL" | cmp -s - dist/index.html; then
+              echo "Live site serves the new index.html."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::$SITE_URL is not serving the new index.html. Is the funmov service running with HOST=192.168.0.160?"
+          exit 1
