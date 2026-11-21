@@ -4,6 +4,9 @@
 # 192.168.0.160 is a private LAN address, so GitHub's hosted runners cannot
 # reach it. The deploy job runs on a self-hosted runner installed on that
 # machine with the labels: self-hosted, linux, funmov.
+#
+# Every action used here runs on the Node.js 24 runtime (runs.using: node24).
+# The self-hosted runner must be version 2.327.1 or newer to run them.
 name: Client
 
 on:
@@ -39,10 +42,10 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5            # node24
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5          # node24
         with:
           node-version: 24
           cache: npm
@@ -55,7 +58,7 @@ jobs:
         run: npm run build
 
       - name: Upload build output
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6     # node24 (v4 ran on node20)
         with:
           name: client-dist
           path: client/dist/
@@ -70,18 +73,20 @@ jobs:
     runs-on: [self-hosted, linux, funmov]
     timeout-minutes: 10
     environment: production
-    # Shared with the server deploy so the two never change the live release at once.
     concurrency:
+      # Shared with server.yml so the two deploys never overlap.
       group: funmov-deploy
       cancel-in-progress: false
     env:
-      # Express serves the front end from <release>/client/dist.
+      # The Server workflow creates releases and points APP_DIR at the live
+      # one; Express serves the front end from APP_DIR/client/dist.
+      APP_DIR: /opt/funmov/current
       TARGET: /opt/funmov/current/client/dist
-      SITE_URL: http://192.168.0.160:3306/
+      SITE_URL: http://192.168.0.160:8081/
 
     steps:
       - name: Download build output
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7   # node24 (v4 ran on node20)
         with:
           name: client-dist
           path: dist
@@ -90,11 +95,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -d "$(dirname "$TARGET")" ]; then
-            echo "::error::$(dirname "$TARGET") does not exist. Run the Server workflow once to create the first release."
+          if [ ! -d "$APP_DIR" ]; then
+            echo "::error::$APP_DIR does not exist. Run the Server workflow once before deploying the client."
             exit 1
           fi
-          mkdir -p "$TARGET"
+          if ! mkdir -p "$TARGET" 2>/dev/null || [ ! -w "$TARGET" ]; then
+            echo "::error::$(whoami) cannot write to $TARGET. Run deploy/setup-host.sh as root on the server."
+            exit 1
+          fi
           # --delay-updates swaps all files in at the end, so visitors do not
           # get a new index.html that points at assets not yet copied.
           rsync -a --delete-delay --delay-updates dist/ "$TARGET/"
@@ -112,5 +120,5 @@ jobs:
             fi
             sleep 2
           done
-          echo "::error::$SITE_URL is not serving the new index.html. Is the funmov service running with HOST=192.168.0.160?"
+          echo "::error::$SITE_URL is not serving the new index.html. Is the funmov service running? See: journalctl -u funmov -n 50"
           exit 1

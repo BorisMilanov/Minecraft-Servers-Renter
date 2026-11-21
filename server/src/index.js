@@ -1,3 +1,4 @@
+
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
@@ -6,7 +7,7 @@ import helmet from 'helmet';
 import { openDatabase } from './database.js';
 import { gameRoutes } from './games.js';
 import { userAuth } from './auth.js';
-
+ 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) loadEnvFile(envFile);
 const env = process.env;
@@ -43,7 +44,7 @@ app.use((error, _req, res, next) => {
   if (status === 500) console.error('Request failed', error.name, error.code);
   res.status(status).json({ error: status === 404 ? 'Страницата липсва.' : 'Заявката не можа да се обработи.' });
 });
-const port = Number(env.PORT || 3306);
+const port = Number(env.PORT || 3000);
 const host = env.HOST || '127.0.0.1';
 // Express 5 calls this callback with the error when listening fails.
 app.listen(port, host, (error) => {
