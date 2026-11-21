@@ -1,9 +1,15 @@
 # Server CI/CD: tests server/ on GitHub, then deploys a full release (server +
-# built client) to the Debian host 192.168.0.160 through a self-hosted runner.
+# client) to the Debian host (192.168.0.160) through the self-hosted runner.
+# This replaces the Jenkinsfile.
 #
-# Each deploy creates /opt/funmov/releases/<timestamp>, switches the
-# /opt/funmov/current symlink to it, and restarts the funmov systemd service.
-# The runner on that machine must have the labels: self-hosted, linux, funmov.
+# Layout on the host:
+#   /opt/funmov/releases/<run>.<attempt>/{server,client/dist}  one per deploy
+#   /opt/funmov/current -> releases/<live release>             what runs
+#   /opt/funmov/node    -> node-<version>                      Node for systemd
+#   /etc/funmov/funmov.env                                     settings + secrets
+#   /var/lib/funmov/funmov.sqlite                              database
+#   /var/backups/funmov/                                       database backups
+# One-time host setup: deploy/setup-host.sh (run as root).
 name: Server
 
 on:
@@ -55,9 +61,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Check production install
-        run: npm ci --omit=dev
-
   deploy:
     name: Deploy to 192.168.0.160
     needs: test
@@ -66,18 +69,17 @@ jobs:
     runs-on: [self-hosted, linux, funmov]
     timeout-minutes: 20
     environment: production
-    # Shared with the client deploy so the two never change the live release at once.
     concurrency:
+      # Shared with client.yml so the two deploys never overlap.
       group: funmov-deploy
       cancel-in-progress: false
     env:
       APP_ROOT: /opt/funmov
       RELEASES: /opt/funmov/releases
-      # Must match DB_PATH in /etc/funmov/funmov.env.
+      RELEASE: /opt/funmov/releases/${{ github.run_number }}.${{ github.run_attempt }}
       DB_PATH: /var/lib/funmov/funmov.sqlite
       BACKUP_DIR: /var/backups/funmov
-      HEALTH_URL: http://192.168.0.160:3306/
-      KEEP_RELEASES: '5'
+      SITE_URL: http://192.168.0.160:8081/
       npm_config_audit: 'false'
       npm_config_fund: 'false'
 
@@ -85,20 +87,20 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
-      - name: Check tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          for tool in node npm rsync sqlite3 curl; do
-            command -v "$tool" >/dev/null || { echo "::error::$tool is not installed on this machine."; exit 1; }
-          done
-          echo "Node $(node --version)"
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
 
       - name: Build client
         working-directory: client
         run: npm ci && npm run build
 
-      - name: Install server production dependencies
+      - name: Prepare server
         working-directory: server
         run: npm ci --omit=dev
 
@@ -106,46 +108,62 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "$DB_PATH" ]; then
+          if [ ! -f "$DB_PATH" ]; then
+            echo "No database at $DB_PATH yet; skipping backup."
+          elif ! command -v sqlite3 >/dev/null; then
+            echo "::warning::sqlite3 is not installed, so the database was not backed up. Install it with: sudo apt install sqlite3"
+          else
             target="$BACKUP_DIR/funmov-$(date +%F-%H%M%S).db"
             sqlite3 "$DB_PATH" ".backup '$target'"
             echo "Backed up database to $target"
             ls -1t "$BACKUP_DIR"/funmov-*.db | tail -n +15 | xargs -r rm -f --
-          else
-            echo "No database at $DB_PATH yet; skipping backup."
           fi
+
+      - name: Install Node for the service
+        # The service runs a copy of this Node outside the runner's work
+        # folder, so cleaning the runner never breaks the live site.
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_home="$(dirname "$(dirname "$(command -v node)")")"
+          version="$(node -v)"
+          if [ ! -x "$APP_ROOT/node-$version/bin/node" ]; then
+            cp -a "$node_home" "$APP_ROOT/node-$version.tmp"
+            mv -T "$APP_ROOT/node-$version.tmp" "$APP_ROOT/node-$version"
+          fi
+          ln -sfn "node-$version" "$APP_ROOT/node.tmp"
+          mv -Tf "$APP_ROOT/node.tmp" "$APP_ROOT/node"
+          echo "Service uses Node $version"
 
       - name: Deploy release
         shell: bash
         run: |
           set -euo pipefail
-          release="$RELEASES/$(date +%Y%m%d%H%M%S)"
-          echo "RELEASE=$release" >> "$GITHUB_ENV"
-          # Remember the live release so a failed deploy can print a rollback.
-          echo "PREVIOUS_RELEASE=$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)" >> "$GITHUB_ENV"
+          # Remember the live release so a failure can print a rollback.
+          readlink -f "$APP_ROOT/current" > "$RUNNER_TEMP/previous-release" 2>/dev/null || : > "$RUNNER_TEMP/previous-release"
 
-          mkdir -p "$release/server" "$release/client/dist"
-          rsync -a --delete --exclude 'data/' --exclude '.env' server/ "$release/server/"
-          rsync -a --delete client/dist/ "$release/client/dist/"
-          chmod -R g+rX,o+rX "$release"
+          mkdir -p "$RELEASE/server" "$RELEASE/client/dist"
+          rsync -a --delete --exclude 'data/' --exclude '.env' server/ "$RELEASE/server/"
+          rsync -a --delete client/dist/ "$RELEASE/client/dist/"
+          chmod -R g+rX,o+rX "$RELEASE"
 
-          ln -sfn "$release" "$APP_ROOT/current.tmp"
+          ln -sfn "$RELEASE" "$APP_ROOT/current.tmp"
           mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
           sudo -n /usr/bin/systemctl restart funmov
-          echo "Live release: $release"
+          echo "Live release: $RELEASE"
 
       - name: Health check
         shell: bash
         run: |
           set -uo pipefail
           for attempt in $(seq 1 30); do
-            if curl -fsS -o /dev/null "$HEALTH_URL"; then
+            if curl -fsS -o /dev/null "$SITE_URL"; then
               echo "Healthy after $attempt attempt(s)."
               exit 0
             fi
             sleep 1
           done
-          echo "::error::$HEALTH_URL did not respond for 30 seconds."
+          echo "::error::$SITE_URL did not answer for 30 seconds. See: journalctl -u funmov -n 50"
           sudo -n /usr/bin/systemctl is-active funmov || true
           exit 1
 
@@ -154,21 +172,24 @@ jobs:
         run: |
           set -euo pipefail
           live="$(readlink -f "$APP_ROOT/current")"
-          ls -1 "$RELEASES" | grep -E '^[0-9]+$' | sort -n | head -n "-$KEEP_RELEASES" | while read -r old; do
+          ls -1 "$RELEASES" | grep -E '^[0-9]+\.[0-9]+$' | sort -V | head -n -5 | while read -r old; do
             [ "$RELEASES/$old" = "$live" ] && continue
             rm -rf -- "${RELEASES:?}/$old"
           done
-          echo "Releases kept:"; ls -1 "$RELEASES" | sort -n
+          echo "Releases kept:"; ls -1 "$RELEASES" | sort -V
 
       - name: Print rollback command
         if: failure()
         shell: bash
         run: |
+          previous="$(cat "$RUNNER_TEMP/previous-release" 2>/dev/null || true)"
           live="$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)"
+          echo "=================== ROLLBACK ==================="
           echo "Live release now: ${live:-none}"
-          if [ -n "${PREVIOUS_RELEASE:-}" ] && [ "$PREVIOUS_RELEASE" != "$live" ]; then
-            echo "::error::Deploy failed after switching releases. To roll back, run on 192.168.0.160:"
-            echo "  ln -sfn '$PREVIOUS_RELEASE' $APP_ROOT/current.tmp && mv -Tf $APP_ROOT/current.tmp $APP_ROOT/current && sudo systemctl restart funmov"
+          if [ -n "$previous" ] && [ "$previous" != "$live" ]; then
+            echo "Run on the server to roll back:"
+            echo "  ln -sfn '$previous' $APP_ROOT/current.tmp && mv -Tf $APP_ROOT/current.tmp $APP_ROOT/current && sudo systemctl restart funmov"
           else
             echo "The live release was not switched by this run; no rollback needed."
           fi
+          echo "================================================"
