@@ -76,7 +76,7 @@ jobs:
       # Must match DB_PATH in /etc/funmov/funmov.env.
       DB_PATH: /var/lib/funmov/funmov.sqlite
       BACKUP_DIR: /var/backups/funmov
-      HEALTH_URL: http://192.168.0.160:3000/
+      HEALTH_URL: http://192.168.0.160:3306/
       KEEP_RELEASES: '5'
       npm_config_audit: 'false'
       npm_config_fund: 'false'

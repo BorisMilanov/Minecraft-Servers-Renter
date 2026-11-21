@@ -25,7 +25,7 @@ npm --prefix client install
 npm --prefix client run build
 ```
 
-Попълни `MCSM_API_KEY` и `MCSM_DAEMON_ID` в `server/.env`, после задай `MINECRAFT_ENABLED=true` и `MINECRAFT_PROVIDER=mcsmanager`. Остави `MCSM_URL=http://127.0.0.1:23333`, ако панелът и Express са на една машина. Порталът стартира с `npm --prefix server start` и Express сервира готовия React build. За публичен HTTPS зад Nginx на същата машина остави `HOST=127.0.0.1`, включи `SECURE_COOKIE=true` и насочи Nginx към `127.0.0.1:3000`. Включи `TRUST_PROXY=true` само при един доверен reverse proxy, който презаписва `X-Forwarded-For`. Пази `server/.env`, `server/data` и директорията със световете при обновяване.
+Попълни `MCSM_API_KEY` и `MCSM_DAEMON_ID` в `server/.env`, после задай `MINECRAFT_ENABLED=true` и `MINECRAFT_PROVIDER=mcsmanager`. Остави `MCSM_URL=http://127.0.0.1:23333`, ако панелът и Express са на една машина. Порталът стартира с `npm --prefix server start` и Express сервира готовия React build. За публичен HTTPS зад Nginx на същата машина остави `HOST=127.0.0.1`, включи `SECURE_COOKIE=true` и насочи Nginx към `127.0.0.1:3306`. Включи `TRUST_PROXY=true` само при един доверен reverse proxy, който презаписва `X-Forwarded-For`. Пази `server/.env`, `server/data` и директорията със световете при обновяване.
 
 ## Адреси на сървърите
 
@@ -35,16 +35,16 @@ npm --prefix client run build
 
 ```dotenv
 HOST=192.168.0.160
-PORT=3000
+PORT=3306
 SECURE_COOKIE=false
 MINECRAFT_ENABLED=true
 GAME_HOST=192.168.0.160
 GAME_ADDRESS_MODE=ip
 ```
 
-Това е настройка за HTTP тест в доверената LAN. Остави Cloudflare променливите празни за директни LAN адреси. Ако има firewall, разреши TCP `3000` и `25566–25570` от локалната мрежа. Не пренасочвай API порт `3000` от интернет.
+Това е настройка за HTTP тест в доверената LAN. Остави Cloudflare променливите празни за директни LAN адреси. Ако има firewall, разреши TCP `3306` и `25566–25570` от локалната мрежа. Не пренасочвай API порт `3306` от интернет.
 
-Стартирай API на Debian с `npm --prefix server start`. Ако си изградил React на Debian, отвори `http://192.168.0.160:3000`. За разработка от Windows стартирай `npm.cmd --prefix client run dev:lan` от корена и отвори адреса, който Vite показва. Регистрацията, входът и Minecraft заявките използват една и съща SQLite база на Debian.
+Стартирай API на Debian с `npm --prefix server start`. Ако си изградил React на Debian, отвори `http://192.168.0.160:3306`. За разработка от Windows стартирай `npm.cmd --prefix client run dev:lan` от корена и отвори адреса, който Vite показва. Регистрацията, входът и Minecraft заявките използват една и съща SQLite база на Debian.
 
 Отвори **Моят акаунт → Моят Minecraft сървър**, въведи име, приеми EULA и избери **Създай сървър**. След първото зареждане въведи показания адрес, например `192.168.0.160:25566`, в **Minecraft Java → Multiplayer → Direct Connection**. Използвай версията, показана в акаунта.
 

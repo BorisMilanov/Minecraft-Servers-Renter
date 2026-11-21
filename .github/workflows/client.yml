@@ -77,7 +77,7 @@ jobs:
     env:
       # Express serves the front end from <release>/client/dist.
       TARGET: /opt/funmov/current/client/dist
-      SITE_URL: http://192.168.0.160:3000/
+      SITE_URL: http://192.168.0.160:3306/
 
     steps:
       - name: Download build output
