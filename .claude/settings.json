@@ -15,7 +15,9 @@
       "PowerShell(gh repo view BorisMilanov/Minecraft-Servers-Renter --json visibility,defaultBranchRef 2>&1)",
       "PowerShell(gh api repos/BorisMilanov/Minecraft-Servers-Renter/actions/runners --jq '.runners[] | {name,status,labels:[.labels[].name]}' 2>&1)",
       "PowerShell(try { \\(Invoke-RestMethod https://api.github.com/repos/BorisMilanov/Minecraft-Servers-Renter -Headers @{'User-Agent'='repo-check'}\\) | Select-Object visibility, default_branch } catch { Write-Output \"Not visible publicly: $\\($_.Exception.Message\\)\" })",
-      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })"
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })",
+      "PowerShell(git rm -q Jenkinsfile)",
+      "PowerShell(git diff HEAD -- .github/workflows/server.yml | Select-String '^-[^-]'; $env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })"
     ]
   }
 }

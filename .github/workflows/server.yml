@@ -1,5 +1,9 @@
-# Server CI: installs dependencies and runs the node:test suite in server/.
-# Deployment stays in the Jenkinsfile; this workflow only verifies the code.
+# Server CI/CD: tests server/ on GitHub, then deploys a full release (server +
+# built client) to the Debian host 192.168.0.160 through a self-hosted runner.
+#
+# Each deploy creates /opt/funmov/releases/<timestamp>, switches the
+# /opt/funmov/current symlink to it, and restarts the funmov systemd service.
+# The runner on that machine must have the labels: self-hosted, linux, funmov.
 name: Server
 
 on:
@@ -52,5 +56,119 @@ jobs:
         run: npm test
 
       - name: Check production install
-        # Same install the Jenkins "Prepare server" stage runs.
         run: npm ci --omit=dev
+
+  deploy:
+    name: Deploy to 192.168.0.160
+    needs: test
+    # Only deploy from main: pushes and manual runs, never pull requests.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, funmov]
+    timeout-minutes: 20
+    environment: production
+    # Shared with the client deploy so the two never change the live release at once.
+    concurrency:
+      group: funmov-deploy
+      cancel-in-progress: false
+    env:
+      APP_ROOT: /opt/funmov
+      RELEASES: /opt/funmov/releases
+      # Must match DB_PATH in /etc/funmov/funmov.env.
+      DB_PATH: /var/lib/funmov/funmov.sqlite
+      BACKUP_DIR: /var/backups/funmov
+      HEALTH_URL: http://192.168.0.160:3000/
+      KEEP_RELEASES: '5'
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Check tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in node npm rsync sqlite3 curl; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is not installed on this machine."; exit 1; }
+          done
+          echo "Node $(node --version)"
+
+      - name: Build client
+        working-directory: client
+        run: npm ci && npm run build
+
+      - name: Install server production dependencies
+        working-directory: server
+        run: npm ci --omit=dev
+
+      - name: Back up database
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "$DB_PATH" ]; then
+            target="$BACKUP_DIR/funmov-$(date +%F-%H%M%S).db"
+            sqlite3 "$DB_PATH" ".backup '$target'"
+            echo "Backed up database to $target"
+            ls -1t "$BACKUP_DIR"/funmov-*.db | tail -n +15 | xargs -r rm -f --
+          else
+            echo "No database at $DB_PATH yet; skipping backup."
+          fi
+
+      - name: Deploy release
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$RELEASES/$(date +%Y%m%d%H%M%S)"
+          echo "RELEASE=$release" >> "$GITHUB_ENV"
+          # Remember the live release so a failed deploy can print a rollback.
+          echo "PREVIOUS_RELEASE=$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)" >> "$GITHUB_ENV"
+
+          mkdir -p "$release/server" "$release/client/dist"
+          rsync -a --delete --exclude 'data/' --exclude '.env' server/ "$release/server/"
+          rsync -a --delete client/dist/ "$release/client/dist/"
+          chmod -R g+rX,o+rX "$release"
+
+          ln -sfn "$release" "$APP_ROOT/current.tmp"
+          mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
+          sudo -n /usr/bin/systemctl restart funmov
+          echo "Live release: $release"
+
+      - name: Health check
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null "$HEALTH_URL"; then
+              echo "Healthy after $attempt attempt(s)."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::$HEALTH_URL did not respond for 30 seconds."
+          sudo -n /usr/bin/systemctl is-active funmov || true
+          exit 1
+
+      - name: Remove old releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          live="$(readlink -f "$APP_ROOT/current")"
+          ls -1 "$RELEASES" | grep -E '^[0-9]+$' | sort -n | head -n "-$KEEP_RELEASES" | while read -r old; do
+            [ "$RELEASES/$old" = "$live" ] && continue
+            rm -rf -- "${RELEASES:?}/$old"
+          done
+          echo "Releases kept:"; ls -1 "$RELEASES" | sort -n
+
+      - name: Print rollback command
+        if: failure()
+        shell: bash
+        run: |
+          live="$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)"
+          echo "Live release now: ${live:-none}"
+          if [ -n "${PREVIOUS_RELEASE:-}" ] && [ "$PREVIOUS_RELEASE" != "$live" ]; then
+            echo "::error::Deploy failed after switching releases. To roll back, run on 192.168.0.160:"
+            echo "  ln -sfn '$PREVIOUS_RELEASE' $APP_ROOT/current.tmp && mv -Tf $APP_ROOT/current.tmp $APP_ROOT/current && sudo systemctl restart funmov"
+          else
+            echo "The live release was not switched by this run; no rollback needed."
+          fi

@@ -70,8 +70,9 @@ jobs:
     runs-on: [self-hosted, linux, funmov]
     timeout-minutes: 10
     environment: production
+    # Shared with the server deploy so the two never change the live release at once.
     concurrency:
-      group: funmov-client-deploy
+      group: funmov-deploy
       cancel-in-progress: false
     env:
       # Express serves the front end from <release>/client/dist.
@@ -80,7 +81,7 @@ jobs:
 
     steps:
       - name: Download build output
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: client-dist
           path: dist
@@ -90,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -d "$(dirname "$TARGET")" ]; then
-            echo "::error::$(dirname "$TARGET") does not exist. Deploy the server (Jenkins) once before deploying the client."
+            echo "::error::$(dirname "$TARGET") does not exist. Run the Server workflow once to create the first release."
             exit 1
           fi
           mkdir -p "$TARGET"
