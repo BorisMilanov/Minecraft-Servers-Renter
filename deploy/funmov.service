@@ -1,25 +1,25 @@
-# systemd unit for the MinecraftRenter API + front end.
+# systemd unit for the FunMov API + front end.
 # Install on the Debian host:
-#   sudo cp deploy/minecraftrenter.service /etc/systemd/system/minecraftrenter.service
+#   sudo cp deploy/funmov.service /etc/systemd/system/funmov.service
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now minecraftrenter
+#   sudo systemctl enable --now funmov
 [Unit]
-Description=MinecraftRenter Minecraft hosting portal
+Description=FunMov Minecraft hosting portal
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=minecraftrenter
-Group=minecraftrenter
+User=funmov
+Group=funmov
 # Settings live outside the release folders so deploys never overwrite them.
-EnvironmentFile=/etc/minecraftrenter/minecraftrenter.env
+EnvironmentFile=/etc/funmov/funmov.env
 # The GitHub Actions server deploy switches this symlink to each new release.
-WorkingDirectory=/opt/minecraftrenter/current/server
+WorkingDirectory=/opt/funmov/current/server
 ExecStart=/usr/bin/node src/index.js
 Restart=on-failure
 RestartSec=3
-# Group-writable files, so the github-runner user (in group minecraftrenter) can back up
+# Group-writable files, so the github-runner user (in group funmov) can back up
 # the SQLite database, which runs in WAL mode.
 UMask=0007
 

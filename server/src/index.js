@@ -11,7 +11,7 @@ import { userAuth } from './auth.js';
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) loadEnvFile(envFile);
 const env = process.env;
-const dbPath = env.DB_PATH || fileURLToPath(new URL('../data/minecraftrenter.sqlite', import.meta.url));
+const dbPath = env.DB_PATH || fileURLToPath(new URL('../data/funmov.sqlite', import.meta.url));
 const db = openDatabase(dbPath);
 const app = express();
 const auth = userAuth(db, env);
@@ -26,7 +26,7 @@ app.use(helmet({
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '1mb' }), games.billing.webhook);
 function checkApiRequest(req, res, next) {
   res.set('Cache-Control', 'no-store');
-  if (!['GET', 'HEAD'].includes(req.method) && req.get('X-MinecraftRenter-Request') !== '1') {
+  if (!['GET', 'HEAD'].includes(req.method) && req.get('X-FunMov-Request') !== '1') {
     return res.status(403).json({ error: 'Невалидна заявка.' });
   }
   next();
@@ -52,7 +52,7 @@ app.listen(port, host, (error) => {
     console.error(`Could not listen on ${host}:${port}: ${error.code || error.message}`);
     process.exit(1);
   }
-  console.log(`MinecraftRenter API listening on http://${host}:${port}`);
+  console.log(`FunMov API listening on http://${host}:${port}`);
 });
 async function reconcileBilling() {
   try { await games.billing.reconcile(); }

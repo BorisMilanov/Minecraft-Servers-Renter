@@ -17,7 +17,7 @@ type Dashboard = {
 export async function servers(path = '', body?: object, gameId = ''): Promise<Dashboard> {
   const response = await fetch(`/api/servers${path}?gameId=${encodeURIComponent(gameId)}`, body && {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-MinecraftRenter-Request': '1' },
+    headers: { 'Content-Type': 'application/json', 'X-FunMov-Request': '1' },
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);

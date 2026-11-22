@@ -31,7 +31,7 @@ export function createBilling(db, env, host, provision, client) {
           subscription_data: { metadata: { gameId: game.id } },
           line_items: [{ quantity: 1, price_data: {
             currency: 'eur', unit_amount: plan.cents, recurring: { interval: 'month' },
-            product_data: { name: `MinecraftRenter Paper ${plan.ram} GB · ${plan.players} players` },
+            product_data: { name: `FunMov Paper ${plan.ram} GB · ${plan.players} players` },
           } }],
           success_url: `${origin}/account?payment=success`,
           cancel_url: `${origin}/account?payment=cancelled`,

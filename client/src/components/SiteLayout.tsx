@@ -21,7 +21,7 @@ export function SiteLayout({ children, route }: {
   async function logout() {
     setPending(true); setError('');
     try {
-      const response = await fetch('/api/logout', { method: 'POST', headers: { 'X-MinecraftRenter-Request': '1' } });
+      const response = await fetch('/api/logout', { method: 'POST', headers: { 'X-FunMov-Request': '1' } });
       if (!response.ok) throw new Error();
       window.location.assign('/login');
     } catch { setError(t('Изходът не беше успешен. Опитай отново.')); }
@@ -30,7 +30,7 @@ export function SiteLayout({ children, route }: {
   return <>
     <header className="top">
       <div className="top-inner">
-        <a className="brand" href="/"><BlockArt kind="grass" className="brand-block" />MinecraftRenter</a>
+        <a className="brand" href="/"><BlockArt kind="grass" className="brand-block" />FunMMinecraftRenterBidov</a>
         <nav aria-label={t("Основно меню")}>
           <a href="/account" aria-current={route === '/account' ? 'page' : undefined}>{t("Моите сървъри")}</a>
           <a href="/servers/new" aria-current={route === '/servers/new' ? 'page' : undefined}>{t("Добави сървър")}</a>
@@ -53,8 +53,8 @@ export function SiteLayout({ children, route }: {
     {children}
     <footer>
       <div className="footer-inner">
-        <span className="brand footer-brand"><BlockArt kind="grass" className="brand-block" />MinecraftRenter</span>
-        <p>{t("MinecraftRenter · Minecraft хостинг")}</p>
+        <span className="brand footer-brand"><BlockArt kind="grass" className="brand-block" />MinecraftRenterBid</span>
+        <p>{t("MinecraftRenterBid · Minecraft хостинг")}</p>
         <p className="footer-legal">{t("Не е официален продукт на Minecraft. Не е одобрен от и не е свързан с Mojang или Microsoft.")}</p>
       </div>
     </footer>

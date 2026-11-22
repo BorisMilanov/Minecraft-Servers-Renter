@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { Router } from 'express';
 
 const hashPassword = promisify(scrypt);
-const COOKIE = 'minecraftrenter-session';
+const COOKIE = 'funmov-session';
 const DURATION = 30 * 24 * 60 * 60 * 1000;
 const USERNAME = /^[A-Za-z0-9_]{3,20}$/;
 

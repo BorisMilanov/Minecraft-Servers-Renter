@@ -3,12 +3,12 @@
 # This replaces the Jenkinsfile.
 #
 # Layout on the host:
-#   /opt/minecraftrenter/releases/<run>.<attempt>/{server,client/dist}  one per deploy
-#   /opt/minecraftrenter/current -> releases/<live release>             what runs
-#   /opt/minecraftrenter/node    -> node-<version>                      Node for systemd
-#   /etc/minecraftrenter/minecraftrenter.env                                     settings + secrets
-#   /var/lib/minecraftrenter/minecraftrenter.sqlite                              database
-#   /var/backups/minecraftrenter/                                       database backups
+#   /opt/funmov/releases/<run>.<attempt>/{server,client/dist}  one per deploy
+#   /opt/funmov/current -> releases/<live release>             what runs
+#   /opt/funmov/node    -> node-<version>                      Node for systemd
+#   /etc/funmov/funmov.env                                     settings + secrets
+#   /var/lib/funmov/funmov.sqlite                              database
+#   /var/backups/funmov/                                       database backups
 # One-time host setup: deploy/setup-host.sh (run as root).
 name: Server
 
@@ -66,19 +66,19 @@ jobs:
     needs: test
     # Only deploy from main: pushes and manual runs, never pull requests.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: [self-hosted, linux, minecraftrenter]
+    runs-on: [self-hosted, linux, funmov]
     timeout-minutes: 20
     environment: production
     concurrency:
       # Shared with client.yml so the two deploys never overlap.
-      group: minecraftrenter-deploy
+      group: funmov-deploy
       cancel-in-progress: false
     env:
-      APP_ROOT: /opt/minecraftrenter
-      RELEASES: /opt/minecraftrenter/releases
-      RELEASE: /opt/minecraftrenter/releases/${{ github.run_number }}.${{ github.run_attempt }}
-      DB_PATH: /var/lib/minecraftrenter/minecraftrenter.sqlite
-      BACKUP_DIR: /var/backups/minecraftrenter
+      APP_ROOT: /opt/funmov
+      RELEASES: /opt/funmov/releases
+      RELEASE: /opt/funmov/releases/${{ github.run_number }}.${{ github.run_attempt }}
+      DB_PATH: /var/lib/funmov/funmov.sqlite
+      BACKUP_DIR: /var/backups/funmov
       SITE_URL: http://192.168.0.160:8081/
       npm_config_audit: 'false'
       npm_config_fund: 'false'
@@ -113,10 +113,10 @@ jobs:
           elif ! command -v sqlite3 >/dev/null; then
             echo "::warning::sqlite3 is not installed, so the database was not backed up. Install it with: sudo apt install sqlite3"
           else
-            target="$BACKUP_DIR/minecraftrenter-$(date +%F-%H%M%S).db"
+            target="$BACKUP_DIR/funmov-$(date +%F-%H%M%S).db"
             sqlite3 "$DB_PATH" ".backup '$target'"
             echo "Backed up database to $target"
-            ls -1t "$BACKUP_DIR"/minecraftrenter-*.db | tail -n +15 | xargs -r rm -f --
+            ls -1t "$BACKUP_DIR"/funmov-*.db | tail -n +15 | xargs -r rm -f --
           fi
 
       - name: Install Node for the service
@@ -149,7 +149,7 @@ jobs:
 
           ln -sfn "$RELEASE" "$APP_ROOT/current.tmp"
           mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
-          sudo -n /usr/bin/systemctl restart minecraftrenter
+          sudo -n /usr/bin/systemctl restart funmov
           echo "Live release: $RELEASE"
 
       - name: Health check
@@ -163,8 +163,8 @@ jobs:
             fi
             sleep 1
           done
-          echo "::error::$SITE_URL did not answer for 30 seconds. See: journalctl -u minecraftrenter -n 50"
-          sudo -n /usr/bin/systemctl is-active minecraftrenter || true
+          echo "::error::$SITE_URL did not answer for 30 seconds. See: journalctl -u funmov -n 50"
+          sudo -n /usr/bin/systemctl is-active funmov || true
           exit 1
 
       - name: Remove old releases
@@ -188,7 +188,7 @@ jobs:
           echo "Live release now: ${live:-none}"
           if [ -n "$previous" ] && [ "$previous" != "$live" ]; then
             echo "Run on the server to roll back:"
-            echo "  ln -sfn '$previous' $APP_ROOT/current.tmp && mv -Tf $APP_ROOT/current.tmp $APP_ROOT/current && sudo systemctl restart minecraftrenter"
+            echo "  ln -sfn '$previous' $APP_ROOT/current.tmp && mv -Tf $APP_ROOT/current.tmp $APP_ROOT/current && sudo systemctl restart funmov"
           else
             echo "The live release was not switched by this run; no rollback needed."
           fi

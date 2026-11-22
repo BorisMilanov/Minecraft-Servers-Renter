@@ -3,7 +3,7 @@
 #
 # 192.168.0.160 is a private LAN address, so GitHub's hosted runners cannot
 # reach it. The deploy job runs on a self-hosted runner installed on that
-# machine with the labels: self-hosted, linux, minecraftrenter.
+# machine with the labels: self-hosted, linux, funmov.
 #
 # Every action used here runs on the Node.js 24 runtime (runs.using: node24).
 # The self-hosted runner must be version 2.327.1 or newer to run them.
@@ -70,18 +70,18 @@ jobs:
     needs: build
     # Only deploy from main: pushes and manual runs, never pull requests.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: [self-hosted, linux, minecraftrenter]
+    runs-on: [self-hosted, linux, funmov]
     timeout-minutes: 10
     environment: production
     concurrency:
       # Shared with server.yml so the two deploys never overlap.
-      group: minecraftrenter-deploy
+      group: funmov-deploy
       cancel-in-progress: false
     env:
       # The Server workflow creates releases and points APP_DIR at the live
       # one; Express serves the front end from APP_DIR/client/dist.
-      APP_DIR: /opt/minecraftrenter/current
-      TARGET: /opt/minecraftrenter/current/client/dist
+      APP_DIR: /opt/funmov/current
+      TARGET: /opt/funmov/current/client/dist
       SITE_URL: http://192.168.0.160:8081/
 
     steps:
@@ -120,5 +120,5 @@ jobs:
             fi
             sleep 2
           done
-          echo "::error::$SITE_URL is not serving the new index.html. Is the minecraftrenter service running? See: journalctl -u minecraftrenter -n 50"
+          echo "::error::$SITE_URL is not serving the new index.html. Is the funmov service running? See: journalctl -u funmov -n 50"
           exit 1
