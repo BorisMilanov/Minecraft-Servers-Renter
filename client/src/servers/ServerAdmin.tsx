@@ -29,7 +29,7 @@ export function ServerAdmin({ gameId }: { gameId: string }) {
     try {
       const response = await fetch(`/api/servers/whitelist?gameId=${encodeURIComponent(gameId)}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-FunMov-Request': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-MinecraftRenter-Request': '1' },
         body: JSON.stringify({ action, player }),
       });
       if (!response.ok) {

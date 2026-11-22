@@ -44,6 +44,9 @@ export function minecraft(env, run = docker, request = fetch) {
     async remove(game) {
       if (dns) throw new Error('Domain server deletion requires DNS cleanup.');
       if ((game.provider || provider) === 'mcsmanager') return manager.remove(game);
+      // "funmov-" container names, the "funmov.game" label and the "FunMov <id>" DNS
+      // comment predate the MinecraftRenter rename. Keep them: existing servers and
+      // DNS records are matched by them.
       const name = `funmov-${game.id}`;
       const { stdout } = await command(['container', 'ls', '-a', '--filter', `name=^${name}$`, '--format', '{{.Names}}']);
       if (stdout.trim()) {

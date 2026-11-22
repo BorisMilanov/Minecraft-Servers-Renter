@@ -17,7 +17,9 @@
       "PowerShell(try { \\(Invoke-RestMethod https://api.github.com/repos/BorisMilanov/Minecraft-Servers-Renter -Headers @{'User-Agent'='repo-check'}\\) | Select-Object visibility, default_branch } catch { Write-Output \"Not visible publicly: $\\($_.Exception.Message\\)\" })",
       "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })",
       "PowerShell(git rm -q Jenkinsfile)",
-      "PowerShell(git diff HEAD -- .github/workflows/server.yml | Select-String '^-[^-]'; $env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })"
+      "PowerShell(git diff HEAD -- .github/workflows/server.yml | Select-String '^-[^-]'; $env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; foreach \\($f in '.github/workflows/client.yml','.github/workflows/server.yml'\\) { Get-Content $f -Raw | npx --yes yaml@2.8.1 valid; Write-Output \"$f exit=$LASTEXITCODE\" })",
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; npm --prefix client run build 2>&1 | Select-String 'error|built in')",
+      "PowerShell($env:Path = 'C:\\\\Program Files\\\\nodejs;' + $env:Path; node \"C:\\\\Users\\\\boris\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\3a6e928fd751923a\\\\ee6ce184-24f8-4e34-bcda-a4035a56a8b3\\\\scratchpad\\\\rename.cjs\" \\(Get-Location\\).Path; git mv deploy/funmov.env.example deploy/minecraftrenter.env.example; git mv deploy/funmov.service deploy/minecraftrenter.service; git status --short)"
     ]
   }
 }

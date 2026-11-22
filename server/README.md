@@ -1,4 +1,4 @@
-# FunMov API
+# MinecraftRenter API
 
 Express и SQLite за React приложението в `client`. Бутонът „Създай сървър“ изпраща заявка към Express, който създава и стартира Paper инстанция за Minecraft Java през MCSManager на Debian `192.168.0.160`.
 
@@ -16,7 +16,7 @@ npm.cmd --prefix server install
 
 Копирай целия проект на `192.168.0.160`. Нужни са Node.js 24+, npm, MCSManager Web и онлайн MCSManager daemon с Docker на Debian. В MCSManager създай API ключ от администраторски акаунт и копирай UUID на daemon от страницата Nodes. Express използва Web API на порт `23333`. MCSManager daemon управлява Docker.
 
-MCSManager монтира работната директория на всяка инстанция в `/data` на игровия контейнер. Ако daemon работи в контейнер, настрой `MCSM_DOCKER_WORKSPACE_PATH` според пътя към `InstanceData` на Debian хоста. Ако стара FunMov инстанция връща `Duplicate mount point: /data`, повторният опит премахва старото допълнително монтиране при разпозната грешка. Старите директории остават на диска.
+MCSManager монтира работната директория на всяка инстанция в `/data` на игровия контейнер. Ако daemon работи в контейнер, настрой `MCSM_DOCKER_WORKSPACE_PATH` според пътя към `InstanceData` на Debian хоста. Ако стара MinecraftRenter инстанция връща `Duplicate mount point: /data`, повторният опит премахва старото допълнително монтиране при разпозната грешка. Старите директории остават на диска.
 
 ```bash
 cp server/.env.example server/.env
@@ -50,7 +50,7 @@ GAME_ADDRESS_MODE=ip
 
 ### Публични адреси
 
-Портовете по подразбиране са TCP `25566–25570`. Резервирай диапазона за FunMov и го пренасочи на ER605 към същите портове на `192.168.0.160` за достъп отвън. За LAN порталът показва адрес като `192.168.0.160:25566`.
+Портовете по подразбиране са TCP `25566–25570`. Резервирай диапазона за MinecraftRenter и го пренасочи на ER605 към същите портове на `192.168.0.160` за достъп отвън. За LAN порталът показва адрес като `192.168.0.160:25566`.
 
 За адреси като `game.funmov.uk` задай `GAME_ADDRESS_MODE=domain`, създай Cloudflare DNS-only A запис `mc-node.funmov.uk` към публичния IPv4 на рутера и попълни `CF_ZONE_ID` и `CF_DNS_TOKEN` с DNS Edit за `funmov.uk`. API добавя SRV запис с порта на всеки сървър. Играчът въвежда само `game.funmov.uk` в Java Edition. При локална връзка през публичното име е нужен NAT loopback или локален DNS за `mc-node.funmov.uk`.
 
@@ -71,7 +71,7 @@ Paid plans are 2 GB / 8 players for EUR 2.00, 4 GB / 16 players for EUR 4.20, an
 Set these values in server/.env on the API host:
 - STRIPE_SECRET_KEY — the Stripe account secret key, initially a test key.
 - STRIPE_WEBHOOK_SECRET — the webhook endpoint signing secret.
-- PUBLIC_URL — the public origin of FunMov, for example https://funmov.uk.
+- PUBLIC_URL — the public origin of MinecraftRenter, for example https://funmov.uk.
 
 Install dependencies with npm --prefix server install and rebuild the frontend with npm --prefix client run build, then restart the API. Checkout creates its recurring EUR price from the server-side plan catalogue.
 

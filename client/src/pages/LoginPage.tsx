@@ -13,7 +13,7 @@ export function LoginPage({ register = false }: { register?: boolean }) {
     if (register && form.get('password') !== form.get('confirm')) return setError('Паролите не съвпадат.');
     setPending(true); setError('');
     try {
-      const response = await fetch(register ? '/api/register' : '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FunMov-Request': '1' }, body: JSON.stringify({ username: form.get('username'), password: form.get('password') }) });
+      const response = await fetch(register ? '/api/register' : '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MinecraftRenter-Request': '1' }, body: JSON.stringify({ username: form.get('username'), password: form.get('password') }) });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result) throw new Error(result?.error || 'Сървърът не отговаря. Опитай отново след малко.');
       const next = new URLSearchParams(query).get('next') || '/account';

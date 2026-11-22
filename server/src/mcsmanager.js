@@ -27,6 +27,8 @@ export function createMcsManager(env, request) {
     throw new Error(`MCSManager ${path}: HTTP ${response.status}, API ${Number(result?.status) || 'error'}${safeDetail ? ` — ${safeDetail}` : ''}`);
   }
 
+  // The "funmov-" prefix in instance and container names predates the
+  // MinecraftRenter rename. Keep it: existing instances are found by these names.
   async function instanceQuery({ id, slug }) {
       const nickname = `funmov-${slug}-${id}`;
       const list = await api('/api/service/remote_service_instances', {

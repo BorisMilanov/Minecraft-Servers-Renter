@@ -1,4 +1,4 @@
-/* FunMov — a Minecraft world rendered as an inventory UI. */
+/* MinecraftRenter — a Minecraft world rendered as an inventory UI. */
 :root {
   --font-display: "Russo One", "Arial Black", system-ui, sans-serif;
   --font-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -152,14 +152,21 @@ nav > a:not(.nav-action) {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
   color: var(--cream); text-decoration: none; font-weight: 600; border-bottom: var(--pixel) solid transparent;
 }
-nav > a:not(.nav-action):hover { color: var(--lime); }
 nav > a[aria-current="page"] { color: var(--lime); border-bottom-color: var(--lime); }
 .nav-action {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
   background: var(--charcoal-2); color: var(--cream); font: inherit; font-weight: 600; text-decoration: none;
   border: 2px solid var(--ink); box-shadow: var(--bevel); border-radius: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.nav-action:hover { color: var(--lime); background: var(--forest-2); }
+/* Hover colours only on mouse/trackpad devices: on touch screens :hover sticks
+   after a tap, so the button stayed lit until the user tapped elsewhere. */
+@media (hover: hover) {
+  nav > a:not(.nav-action):hover { color: var(--lime); }
+  .nav-action:hover { color: var(--lime); background: var(--forest-2); }
+}
+/* Short feedback while the finger is down on touch screens. */
+.nav-action:active:not(:disabled) { color: var(--lime); background: var(--forest-2); }
 .nav-action:disabled { opacity: .6; cursor: default; }
 .language-switch > span:first-child { font-family: var(--font-display); color: var(--diamond); }
 

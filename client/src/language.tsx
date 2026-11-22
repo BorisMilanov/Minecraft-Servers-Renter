@@ -9,7 +9,7 @@ const english = new Map<string, string>([
   ["Акаунт","Account"],
   ["Вход","Log in"],
   ["Регистрация","Sign up"],
-  ["FunMov · Minecraft хостинг","FunMov · Minecraft hosting"],
+  ["MinecraftRenter · Minecraft хостинг","MinecraftRenter · Minecraft hosting"],
   ["сървър","server"],
   ["Създай безплатен Minecraft сървър с Paper и играй с приятели в локалната мрежа.","Create a free Minecraft server powered by Paper and play with friends on your local network."],
   ["Виж безплатния план ↓","See the free plan ↓"],
@@ -104,8 +104,8 @@ const english = new Map<string, string>([
   ["Въведи валиден имейл и непразна парола до 128 символа.","Enter a valid email and a non-empty password of up to 128 characters."],
   ["Този имейл вече има акаунт.","An account already exists for this email."],
   ["Грешен имейл или парола.","Incorrect email or password."],
-  ["FunMov — Minecraft хостинг","FunMov — Minecraft hosting"],
-  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.","Free Minecraft Java hosting with 1.5 GB of RAM from FunMov."],
+  ["MinecraftRenter — Minecraft хостинг","MinecraftRenter — Minecraft hosting"],
+  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenter.","Free Minecraft Java hosting with 1.5 GB of RAM from MinecraftRenter."],
   // Redesign
   ["Наеми Minecraft сървър","Rent a Minecraft server"],
   ["Създай Paper сървър за Minecraft Java Edition, добави плъгини и играй с приятели.","Create a Paper server for Minecraft Java Edition, add plugins and play with friends."],
@@ -195,18 +195,18 @@ const translations = {
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<Language>(() => {
-    try { return localStorage.getItem('funmov-language') === 'en' ? 'en' : 'bg'; }
+    try { return localStorage.getItem('minecraftrenter-language') === 'en' ? 'en' : 'bg'; }
     catch { return 'bg'; }
   });
   const t = translations[language];
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = t('FunMov — Minecraft хостинг');
+    document.title = t('MinecraftRenter — Minecraft хостинг');
     document.querySelector('meta[name="description"]')?.setAttribute(
-      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.'),
+      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenter.'),
     );
-    try { localStorage.setItem('funmov-language', language); }
+    try { localStorage.setItem('minecraftrenter-language', language); }
     catch { /* The switch still works when storage is unavailable. */ }
   }, [language, t]);
 
