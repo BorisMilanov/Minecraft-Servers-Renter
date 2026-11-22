@@ -119,6 +119,13 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .notice:empty { display: none; }
 .notice-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-left-color: var(--danger); background: var(--danger-surface); color: #ffd4cf; }
 .banner-error { width: min(100% - 2 * var(--gutter), var(--max)); margin: 16px auto 0; }
+/* "Under development" notice shown under the header on every page. */
+.dev-notice {
+  width: min(100% - 2 * var(--gutter), var(--max)); margin: 20px auto 0; padding: 10px 14px;
+  background: #2a2212; color: var(--cream); border: 2px solid var(--ink); border-left: 6px solid var(--lantern);
+  box-shadow: var(--bevel); font-size: .92rem; line-height: 1.45;
+}
+.dev-notice strong { color: var(--lantern); }
 .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---------- Forms ---------- */

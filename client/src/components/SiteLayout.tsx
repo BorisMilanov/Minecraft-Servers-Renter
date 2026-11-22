@@ -49,6 +49,10 @@ export function SiteLayout({ children, route }: {
         </nav>
       </div>
     </header>
+    <p className="dev-notice" role="note">
+      <strong>{t('В разработка.')}</strong>{' '}
+      {t('Сайтът все още не е завършен. Някои функции може да не работят или да се променят.')}
+    </p>
     {error && <p className="error banner-error" role="alert">{error}</p>}
     {children}
     <footer>

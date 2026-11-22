@@ -10,6 +10,8 @@ const english = new Map<string, string>([
   ["Вход","Log in"],
   ["Регистрация","Sign up"],
   ["MinecraftRenterBid · Minecraft хостинг","MinecraftRenterBid · Minecraft hosting"],
+  ["В разработка.","Under development."],
+  ["Сайтът все още не е завършен. Някои функции може да не работят или да се променят.","This site is not finished yet. Some features may not work or may change."],
   ["сървър","server"],
   ["Създай безплатен Minecraft сървър с Paper и играй с приятели в локалната мрежа.","Create a free Minecraft server powered by Paper and play with friends on your local network."],
   ["Виж безплатния план ↓","See the free plan ↓"],
