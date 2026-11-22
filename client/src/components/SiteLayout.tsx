@@ -30,7 +30,7 @@ export function SiteLayout({ children, route }: {
   return <>
     <header className="top">
       <div className="top-inner">
-        <a className="brand" href="/"><BlockArt kind="grass" className="brand-block" />FunMMinecraftRenterBidov</a>
+        <a className="brand" href="/"><BlockArt kind="grass" className="brand-block" />MinecraftRenterBid</a>
         <nav aria-label={t("Основно меню")}>
           <a href="/account" aria-current={route === '/account' ? 'page' : undefined}>{t("Моите сървъри")}</a>
           <a href="/servers/new" aria-current={route === '/servers/new' ? 'page' : undefined}>{t("Добави сървър")}</a>

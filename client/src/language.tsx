@@ -9,7 +9,7 @@ const english = new Map<string, string>([
   ["Акаунт","Account"],
   ["Вход","Log in"],
   ["Регистрация","Sign up"],
-  ["FunMov · Minecraft хостинг","FunMov · Minecraft hosting"],
+  ["MinecraftRenterBid · Minecraft хостинг","MinecraftRenterBid · Minecraft hosting"],
   ["сървър","server"],
   ["Създай безплатен Minecraft сървър с Paper и играй с приятели в локалната мрежа.","Create a free Minecraft server powered by Paper and play with friends on your local network."],
   ["Виж безплатния план ↓","See the free plan ↓"],
@@ -104,8 +104,8 @@ const english = new Map<string, string>([
   ["Въведи валиден имейл и непразна парола до 128 символа.","Enter a valid email and a non-empty password of up to 128 characters."],
   ["Този имейл вече има акаунт.","An account already exists for this email."],
   ["Грешен имейл или парола.","Incorrect email or password."],
-  ["FunMov — Minecraft хостинг","FunMov — Minecraft hosting"],
-  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.","Free Minecraft Java hosting with 1.5 GB of RAM from FunMov."],
+  ["MinecraftRenterBid — Minecraft хостинг","MinecraftRenterBid — Minecraft hosting"],
+  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenterBid.","Free Minecraft Java hosting with 1.5 GB of RAM from MinecraftRenterBid."],
   // Redesign
   ["Наеми Minecraft сървър","Rent a Minecraft server"],
   ["Създай Paper сървър за Minecraft Java Edition, добави плъгини и играй с приятели.","Create a Paper server for Minecraft Java Edition, add plugins and play with friends."],
@@ -202,9 +202,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = t('FunMov — Minecraft хостинг');
+    document.title = t('MinecraftRenterBid — Minecraft хостинг');
     document.querySelector('meta[name="description"]')?.setAttribute(
-      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от FunMov.'),
+      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenterBid.'),
     );
     try { localStorage.setItem('funmov-language', language); }
     catch { /* The switch still works when storage is unavailable. */ }
