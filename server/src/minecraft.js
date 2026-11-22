@@ -5,13 +5,17 @@ import { plans } from './plans.js';
 
 const docker = promisify(execFile);
 const reserved = new Set(['www', 'play', 'api', 'admin', 'panel', 'mail', 'node', 'mc-node', 'hosting', 'status']);
-export function validSlug(slug, target) {
+const DEFAULT_DOMAIN = 'funmov.uk';
+export function validSlug(slug, target, domain = DEFAULT_DOMAIN) {
   return /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(slug)
-    && !reserved.has(slug) && `${slug}.funmov.uk` !== target;
+    && !reserved.has(slug) && `${slug}.${domain}` !== target;
 }
 
 export function minecraft(env, run = docker, request = fetch) {
-  const target = (env.GAME_DNS_TARGET || 'mc-node.funmov.uk').toLowerCase().replace(/\.$/, '');
+  // Player addresses are <server name>.<GAME_DOMAIN>, e.g. game.funmov.uk or game.mc.example.com.
+  const domain = (env.GAME_DOMAIN || DEFAULT_DOMAIN).toLowerCase().replace(/^\.+|\.+$/g, '');
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) throw new Error('Invalid GAME_DOMAIN.');
+  const target = (env.GAME_DNS_TARGET || `mc-node.${domain}`).toLowerCase().replace(/\.$/, '');
   const version = '26.3';
   const host = env.GAME_HOST || '192.168.0.160';
   const addressMode = env.GAME_ADDRESS_MODE || 'ip';
@@ -27,11 +31,11 @@ export function minecraft(env, run = docker, request = fetch) {
     return run('docker', args, { timeout, maxBuffer: 128 * 1024, windowsHide: true });
   }
 
-  async function cf(query, record) {
-    const response = await request(`https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records${query}`, {
-      method: record ? 'POST' : 'GET',
+  async function cf(path, { method = 'GET', body } = {}) {
+    const response = await request(`https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records${path}`, {
+      method,
       headers: { Authorization: `Bearer ${env.CF_DNS_TOKEN}`, 'Content-Type': 'application/json' },
-      body: record && JSON.stringify(record),
+      body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
     const payload = await response.json();
@@ -39,12 +43,33 @@ export function minecraft(env, run = docker, request = fetch) {
     return payload.result;
   }
 
-  return {
-    enabled, target, version, provider,
-    async remove(game) {
-      if (dns) throw new Error('Domain server deletion requires DNS cleanup.');
-      if ((game.provider || provider) === 'mcsmanager') return manager.remove(game);
-      const name = `funmov-${game.id}`;
+  // SRV record that lets players type just <slug>.<domain> in Minecraft Java.
+  const srvName = (slug) => `_minecraft._tcp.${slug}.${domain}`;
+  // Marks records this app created, so only those are ever changed or deleted.
+  const srvComment = (id) => `FunMov ${id}`;
+  const findSrv = (slug) => cf(`?type=SRV&name=${encodeURIComponent(srvName(slug))}`);
+
+  async function createSubdomain({ id, slug, port }) {
+    const records = await findSrv(slug);
+    if (records.length) {
+      const [record] = records;
+      if (records.length === 1 && record.comment === srvComment(id) && record.data?.port === port
+        && record.data?.target?.replace(/\.$/, '') === target) return;
+      throw new Error('Minecraft SRV record already exists');
+    }
+    await cf('', { method: 'POST', body: { type: 'SRV', name: srvName(slug), ttl: 1, comment: srvComment(id),
+      data: { port, target, priority: 0, weight: 0 } } });
+  }
+
+  async function deleteSubdomain({ id, slug }) {
+    for (const record of await findSrv(slug)) {
+      if (record.comment === srvComment(id)) await cf(`/${record.id}`, { method: 'DELETE' });
+    }
+  }
+
+  async function removeServer(game) {
+    if ((game.provider || provider) === 'mcsmanager') return manager.remove(game);
+    const name = `funmov-${game.id}`;
       const { stdout } = await command(['container', 'ls', '-a', '--filter', `name=^${name}$`, '--format', '{{.Names}}']);
       if (stdout.trim()) {
         const owner = await command(['inspect', '--format', '{{index .Config.Labels "funmov.game"}}', name]);
@@ -53,6 +78,14 @@ export function minecraft(env, run = docker, request = fetch) {
       }
       const volumes = await command(['volume', 'ls', '--filter', `name=^${name}$`, '--format', '{{.Name}}']);
       if (volumes.stdout.trim() === name) await command(['volume', 'rm', name]);
+  }
+
+  return {
+    enabled, target, domain, version, provider,
+    async remove(game) {
+      await removeServer(game);
+      // After the server is gone, so a failed DNS delete is simply retried.
+      if (dns) await deleteSubdomain(game);
     },
     canManageWhitelist: (game) => game.provider === 'mcsmanager' && manager.configured,
     whitelist: (game, action, player) => manager.whitelist(game, action, player),
@@ -64,7 +97,7 @@ export function minecraft(env, run = docker, request = fetch) {
       if (stdout.trim() !== game.id) throw new Error('Docker container ownership mismatch');
       await command(['container', 'stop', '--time', '60', name], 90000);
     },
-    address: ({ slug, port }) => dns ? `${slug}.funmov.uk` : `${host}:${port}`,
+    address: ({ slug, port }) => dns ? `${slug}.${domain}` : `${host}:${port}`,
     async provision(game) {
       const { id, slug, port } = game;
       const plan = plans[game.plan || 'free'];
@@ -92,18 +125,7 @@ export function minecraft(env, run = docker, request = fetch) {
         if (owner !== id) throw new Error('Docker container ownership mismatch');
         if (running !== 'true') await command(['container', 'start', name]);
       }
-      if (!dns) return;
-      const recordName = `_minecraft._tcp.${slug}.funmov.uk`;
-      const comment = `FunMov ${id}`;
-      const records = await cf(`?type=SRV&name=${encodeURIComponent(recordName)}`);
-      if (records.length) {
-        const [record] = records;
-        if (records.length === 1 && record.comment === comment && record.data?.port === port
-          && record.data?.target?.replace(/\.$/, '') === target) return;
-        throw new Error('Minecraft SRV record already exists');
-      }
-      await cf('', { type: 'SRV', name: recordName, ttl: 1, comment,
-        data: { port, target, priority: 0, weight: 0 } });
+      if (dns) await createSubdomain(game);
     },
   };
 }

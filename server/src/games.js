@@ -136,7 +136,7 @@ export function gameRoutes(db, env) {
   router.post('/servers', async (req, res) => {
     if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });
     const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim().toLowerCase() : '';
-    if (!validSlug(slug, host.target)) return res.status(400).json({ error: 'Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.' });
+    if (!validSlug(slug, host.target, host.domain)) return res.status(400).json({ error: 'Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.' });
     if (req.body?.acceptEula !== true) return res.status(400).json({ error: 'Приеми Minecraft EULA.' });
     const plan = req.body?.plan || 'free';
     if (!Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Invalid hosting plan.' });
