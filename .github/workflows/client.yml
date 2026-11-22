@@ -1,7 +1,7 @@
 # Client CI/CD: builds the Vite/React app in client/ on GitHub, then deploys
-# client/dist to the Debian host (192.168.0.160) through a self-hosted runner.
+# client/dist to the Debian host (192.168.0.158) through a self-hosted runner.
 #
-# 192.168.0.160 is a private LAN address, so GitHub's hosted runners cannot
+# 192.168.0.158 is a private LAN address, so GitHub's hosted runners cannot
 # reach it. The deploy job runs on a self-hosted runner installed on that
 # machine with the labels: self-hosted, linux, funmov.
 #
@@ -66,7 +66,7 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: Deploy to 192.168.0.160
+    name: Deploy to 192.168.0.158
     needs: build
     # Only deploy from main: pushes and manual runs, never pull requests.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -82,7 +82,7 @@ jobs:
       # one; Express serves the front end from APP_DIR/client/dist.
       APP_DIR: /opt/funmov/current
       TARGET: /opt/funmov/current/client/dist
-      SITE_URL: http://192.168.0.160:8081/
+      SITE_URL: http://192.168.0.158:8081/
 
     steps:
       - name: Download build output
