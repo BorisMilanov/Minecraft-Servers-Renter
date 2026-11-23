@@ -1,5 +1,5 @@
 # Server CI/CD: tests server/ on GitHub, then deploys a full release (server +
-# client) to the Debian host (192.168.0.158) through the self-hosted runner.
+# client) to the Debian host (192.168.0.156) through the self-hosted runner.
 # This replaces the Jenkinsfile.
 #
 # Layout on the host:
@@ -62,7 +62,7 @@ jobs:
         run: npm test
 
   deploy:
-    name: Deploy to 192.168.0.158
+    name: Deploy to 192.168.0.156
     needs: test
     # Only deploy from main: pushes and manual runs, never pull requests.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -79,7 +79,7 @@ jobs:
       RELEASE: /opt/funmov/releases/${{ github.run_number }}.${{ github.run_attempt }}
       DB_PATH: /var/lib/funmov/funmov.sqlite
       BACKUP_DIR: /var/backups/funmov
-      SITE_URL: http://192.168.0.158:8081/
+      SITE_URL: http://192.168.0.156:8081/
       npm_config_audit: 'false'
       npm_config_fund: 'false'
 
