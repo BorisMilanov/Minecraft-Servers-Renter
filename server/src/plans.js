@@ -1,10 +1,10 @@
 // Plans that can be ordered. Prices are charged from here (billing.js builds the
 // Stripe price from `cents`; a plan with cents 0 is free and needs no payment).
 // `ram` is the container limit in GB; Java gets ram - 0.5 GB. `slots` is how many
-// servers of the plan can exist at once: 2 x 1 + 3 x 3 + 1 x 6 GB = 17 GB of the 29 GB host.
+// servers of the plan can exist at once: 3 x 1 + 3 x 3 + 1 x 6 GB = 18 GB of the 29 GB host.
 // Keep client/src/plans.ts in sync.
 export const plans = {
-  free: { ram: 1, players: 4, cents: 0, slots: 2 }, // "Brick" (Тухла)
+  free: { ram: 1, players: 4, cents: 0, slots: 3 }, // "Brick" (Тухла)
   paper3: { ram: 3, players: 10, cents: 350, slots: 3 },
   paper6: { ram: 6, players: 25, cents: 750, slots: 1 },
 };

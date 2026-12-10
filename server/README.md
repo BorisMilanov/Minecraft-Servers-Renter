@@ -66,7 +66,7 @@ GAME_ADDRESS_MODE=ip
 
 ### Stripe monthly plans
 
-Paid plans are 3 GB / 10 players for EUR 3.50 (3 servers) and 6 GB / 25 players for EUR 7.50 (1 server) each month. The 5 GB and 7 GB plans were retired on 2026-12-10; servers already on them keep their RAM and price. The free plan "Brick" has 1 GB / 4 players and 2 places; it needs no payment and starts straight away. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
+Paid plans are 3 GB / 10 players for EUR 3.50 (3 servers) and 6 GB / 25 players for EUR 7.50 (1 server) each month. The 5 GB and 7 GB plans were retired on 2026-12-10; servers already on them keep their RAM and price. The free plan "Brick" has 1 GB / 4 players and 3 places; it needs no payment and starts straight away. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
 
 Set these values in server/.env on the API host:
 - STRIPE_SECRET_KEY — the Stripe account secret key, initially a test key.

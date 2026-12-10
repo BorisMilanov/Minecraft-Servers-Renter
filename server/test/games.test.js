@@ -4,14 +4,14 @@ import { openDatabase } from '../src/database.js';
 import { plans } from '../src/plans.js';
 import { addUsers, startGames } from './helpers.js';
 
-test('Brick is free with 2 places, retired plans are rejected, and each plan accepts only its number of servers', async () => {
+test('Brick is free with 3 places, retired plans are rejected, and each plan accepts only its number of servers', async () => {
   const db = openDatabase(':memory:');
   addUsers(db, 'a', 'b', 'c');
   const { server, base, create } = await startGames(db);
 
   try {
     assert.deepEqual(Object.keys(plans), ['free', 'paper3', 'paper6']);
-    assert.deepEqual(plans.free, { ram: 1, players: 4, cents: 0, slots: 2 });
+    assert.deepEqual(plans.free, { ram: 1, players: 4, cents: 0, slots: 3 });
     assert.deepEqual(plans.paper6, { ram: 6, players: 25, cents: 750, slots: 1 });
 
     // Retired plans cannot be ordered any more.
@@ -22,14 +22,15 @@ test('Brick is free with 2 places, retired plans are rejected, and each plan acc
     }
     assert.equal((await create('a', { slug: 'no-plan' })).status, 400);
 
-    // Free (Brick): no payment, starts straight away, only 2 places.
+    // Free (Brick): no payment, starts straight away, only 3 places.
     const brick = await create('a', { slug: 'brick-one', plan: 'free' });
     assert.equal(brick.status, 202);
     const brickBody = await brick.json();
     assert.equal(brickBody.checkoutUrl, undefined);
-    assert.equal(brickBody.available.free, 1);
+    assert.equal(brickBody.available.free, 2);
     assert.equal((await create('b', { slug: 'brick-two', plan: 'free' })).status, 202);
-    assert.equal((await create('c', { slug: 'brick-three', plan: 'free' })).status, 409);
+    assert.equal((await create('c', { slug: 'brick-three', plan: 'free' })).status, 202);
+    assert.equal((await create('c', { slug: 'brick-four', plan: 'free' })).status, 409);
 
     const first = await create('a', { slug: 'world-one', plan: 'paper6' });
     assert.equal(first.status, 200);
