@@ -20,3 +20,12 @@ export const retiredPlans = {
 export function planFor(id) {
   return plans[id] ?? retiredPlans[id] ?? plans.free;
 }
+
+/**
+ * RAM, players and price of one server. Servers the admin creates (plan "custom")
+ * carry their own RAM and player limit, are free, and take no public places.
+ */
+export function gamePlan(game) {
+  if (game.ram) return { ram: game.ram, players: game.players ?? 20, cents: 0, slots: 0 };
+  return planFor(game.plan);
+}

@@ -326,6 +326,25 @@ fieldset:disabled .plan-option { cursor: progress; opacity: .7; }
 .world-online { position: absolute; left: 10px; top: 10px; }
 .world-players { color: var(--cream-muted); font-size: .9rem; margin-top: 4px; }
 .world-players strong { color: var(--lime); }
+/* Admin panel */
+.admin-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.admin-stats > div { background: var(--charcoal-2); border: 2px solid var(--ink); box-shadow: var(--bevel); padding: 10px 16px; }
+.admin-stats dt { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--cream-muted); font-weight: 700; }
+.admin-stats dd { font-family: var(--font-display); font-size: 1.4rem; color: var(--lime); }
+.admin-layout { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
+.admin-form { display: grid; gap: 12px; }
+.admin-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.admin-numbers > div { display: grid; gap: 6px; }
+.admin-kinds { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.admin-kinds legend { font-weight: 600; margin-bottom: 8px; }
+.admin-kinds .plan-options { grid-template-columns: 1fr; }
+.admin-warn { color: var(--lantern); font-weight: 700; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 10px 8px; border-bottom: 2px solid #26302a; white-space: nowrap; }
+.admin-table th { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cream-muted); }
+.admin-table code { color: var(--cream); }
+@media (max-width: 900px) { .admin-layout { grid-template-columns: 1fr; } }
 .plan-option-check { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; background: var(--charcoal); border: 2px solid var(--ink); display: grid; place-items: center; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; }
 .plan-option-check svg { width: 18px; height: 18px; }
 .plan-option:has(input:checked) .plan-option-check { opacity: 1; transform: none; }

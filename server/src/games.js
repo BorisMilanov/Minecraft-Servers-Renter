@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { minecraft, validSlug } from './minecraft.js';
-import { plans, planFor } from './plans.js';
+import { plans, gamePlan } from './plans.js';
 import { serverKinds } from './serverKinds.js';
 import { createBilling } from './billing.js';
+import { isAdmin } from './auth.js';
 
 function checkoutUnavailable(res, error) {
   console.error('Stripe checkout failed', {
@@ -61,12 +62,23 @@ export function gameRoutes(db, env, { stripe } = {}) {
     const game = gameId ? all.find((item) => item.id === gameId) : all[0];
     return { games: all.map(({ id, slug, state, kind }) => ({ id, slug, state, kind })), enabled: host.enabled, billingReady: billing.ready, plans, available: available(), version: host.version, game: game ? {
       id: game.id, slug: game.slug, address: host.address(game), state: game.state, kind: game.kind,
-      // Also covers retired plans (free), which are not in `plans` any more.
-      planInfo: planFor(game.plan),
+      // Also covers retired plans and admin servers with their own RAM.
+      planInfo: gamePlan(game),
       plan: game.plan, billingStatus: game.billing_status, hasSubscription: Boolean(game.customer_id),
       paymentProvider: game.payment_provider,
       canManageWhitelist: host.canManageWhitelist(game),
     } : null };
+  }
+
+  // Name and port checks for player and admin orders. Synchronous, so the INSERT
+  // that follows cannot race another request for the same name or port.
+  function nameAndPort(slug) {
+    if (db.prepare('SELECT 1 FROM games WHERE slug = ?').get(slug)) return { status: 409, error: 'Това име вече е заето.' };
+    const used = new Set(db.prepare('SELECT port FROM games').all().map(({ port }) => port));
+    let port = first;
+    while (used.has(port)) port++;
+    if (port > last) return { status: 409, error: 'Всички места са заети.' };
+    return { port };
   }
 
   async function provision(game) {
@@ -158,15 +170,12 @@ export function gameRoutes(db, env, { stripe } = {}) {
     if (paid && !billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
     // No await between this check and the INSERT below, so two requests cannot both take the last place.
     if (available()[plan] <= 0) return res.status(409).json({ error: 'Няма свободни места за този план. Избери друг план.' });
-    if (db.prepare('SELECT 1 FROM games WHERE slug = ?').get(slug)) return res.status(409).json({ error: 'Това име вече е заето.' });
-    const used = new Set(db.prepare('SELECT port FROM games').all().map(({ port }) => port));
-    let port = first;
-    while (used.has(port)) port++;
-    if (port > last) return res.status(409).json({ error: 'Всички места са заети.' });
+    const spot = nameAndPort(slug);
+    if (spot.error) return res.status(spot.status).json({ error: spot.error });
     // Paid servers are reserved until Stripe confirms the payment; free ones start now.
-    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, kind, state: paid ? 'checkout' : 'provisioning' };
+    const game = { id: randomUUID(), slug, port: spot.port, provider: host.provider, plan, kind, state: paid ? 'checkout' : 'provisioning' };
     db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider, plan, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(game.id, req.account.id, slug, port, game.state, game.provider, plan, kind);
+      .run(game.id, req.account.id, slug, game.port, game.state, game.provider, plan, kind);
     if (paid) {
       try { return res.json({ ...dashboard(req.account.id, game.id), checkoutUrl: await billing.checkout(game, req.account.email) }); }
       catch (error) { return checkoutUnavailable(res, error); }
@@ -178,8 +187,9 @@ export function gameRoutes(db, env, { stripe } = {}) {
     if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });
     const game = selected(req);
     if (game?.state !== 'failed') return res.status(409).json({ error: 'Няма прекъсната заявка за повторение.' });
-    if (game.plan !== 'free' && game.payment_provider !== 'stripe') return res.status(409).json({ error: 'Payment is required.' });
-    if (game.plan !== 'free' && game.payment_provider === 'stripe') {
+    const free = gamePlan(game).cents === 0; // Brick and admin servers
+    if (!free && game.payment_provider !== 'stripe') return res.status(409).json({ error: 'Payment is required.' });
+    if (!free) {
       await billing.sync(game.id, true);
       return res.json(dashboard(req.account.id, req.query.gameId));
     }
@@ -200,13 +210,13 @@ export function gameRoutes(db, env, { stripe } = {}) {
     statusCache.set(game.id, { at: Date.now(), value });
     return value;
   }
-  const running = db.prepare("SELECT id, slug, port, plan, kind, provider FROM games WHERE state = 'started' ORDER BY slug");
+  const running = db.prepare("SELECT id, slug, port, plan, kind, provider, ram, players FROM games WHERE state = 'started' ORDER BY slug");
   publicRouter.get('/public/servers', async (_req, res) => {
     const rows = running.all();
     for (const id of statusCache.keys()) if (!rows.some((row) => row.id === id)) statusCache.delete(id);
     const list = await Promise.all(rows.map(async (game) => {
       const status = await liveStatus(game);
-      const plan = planFor(game.plan);
+      const plan = gamePlan(game);
       return {
         slug: game.slug, kind: game.kind, plan: game.plan, address: host.address(game), ram: plan.ram,
         online: status ? status.online : null, players: status?.players ?? null, maxPlayers: status?.maxPlayers ?? plan.players,
@@ -215,6 +225,45 @@ export function gameRoutes(db, env, { stripe } = {}) {
     res.json({ version: host.version, servers: list });
   });
   router.public = publicRouter;
+
+  // Admin panel: every server, and servers with any RAM, free and outside the plan places.
+  const requireAdmin = (req, res, next) => (isAdmin(env, req.account) ? next() : res.status(403).json({ error: 'Нямаш достъп.' }));
+  const everyServer = db.prepare('SELECT games.*, users.username AS owner FROM games JOIN users ON users.id = games.user_id ORDER BY games.rowid');
+  function adminOverview(accountId) {
+    const servers = everyServer.all().map((game) => {
+      const plan = gamePlan(game);
+      return {
+        id: game.id, slug: game.slug, owner: game.owner, mine: game.user_id === accountId, state: game.state, kind: game.kind,
+        plan: game.plan, ram: plan.ram, players: plan.players, cents: plan.cents, address: host.address(game),
+      };
+    });
+    const ramUsed = servers.reduce((sum, server) => sum + server.ram, 0);
+    return { enabled: host.enabled, version: host.version, ramUsed, ports: { first, last }, servers };
+  }
+  router.get('/admin/servers', requireAdmin, (req, res) => res.json(adminOverview(req.account.id)));
+  router.post('/admin/servers', requireAdmin, (req, res) => {
+    if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });
+    const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim().toLowerCase() : '';
+    if (!validSlug(slug, host.target, host.domain)) return res.status(400).json({ error: 'Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.' });
+    if (req.body?.acceptEula !== true) return res.status(400).json({ error: 'Приеми Minecraft EULA.' });
+    const kind = req.body?.kind ?? 'survival';
+    if (typeof kind !== 'string' || !Object.hasOwn(serverKinds, kind)) return res.status(400).json({ error: 'Невалиден тип сървър.' });
+    // At least 1 GB (Java gets RAM - 0.5 GB), at most 28 GB of the 29 GB host, in 0.5 GB steps.
+    const ram = Number(req.body?.ram);
+    if (!Number.isFinite(ram) || ram < 1 || ram > 28 || !Number.isInteger(ram * 2)) {
+      return res.status(400).json({ error: 'RAM трябва да е между 1 и 28 GB, през 0.5 GB.' });
+    }
+    const players = req.body?.players === undefined ? 20 : Number(req.body.players);
+    if (!Number.isInteger(players) || players < 1 || players > 200) return res.status(400).json({ error: 'Играчите трябва да са между 1 и 200.' });
+    const spot = nameAndPort(slug);
+    if (spot.error) return res.status(spot.status).json({ error: spot.error });
+    const game = { id: randomUUID(), slug, port: spot.port, provider: host.provider, plan: 'custom', kind, ram, players, state: 'provisioning' };
+    db.prepare(`INSERT INTO games (id, user_id, slug, port, state, provider, plan, kind, ram, players, payment_provider)
+      VALUES (?, ?, ?, ?, ?, ?, 'custom', ?, ?, ?, 'admin')`)
+      .run(game.id, req.account.id, slug, game.port, game.state, game.provider, kind, ram, players);
+    void provision(game);
+    res.status(202).json({ ...adminOverview(req.account.id), created: game.id });
+  });
   return router;
 }
 

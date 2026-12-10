@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { planFor } from './plans.js';
+import { gamePlan } from './plans.js';
 import { kindEnv } from './serverKinds.js';
 
 export function createMcsManager(env, request, stopPoll = 2000) {
@@ -100,8 +100,9 @@ export function createMcsManager(env, request, stopPoll = 2000) {
       }
       return false;
     },
-    async start({ id, slug, port, plan: planId = 'free', kind = 'survival' }, version) {
-      const plan = planFor(planId);
+    async start(game, version) {
+      const { id, slug, port, kind = 'survival' } = game;
+      const plan = gamePlan(game);
       if (!configured) throw new Error('Set MCSM_API_KEY and MCSM_DAEMON_ID.');
       const nickname = `funmov-${slug}-${id}`;
       const list = await api('/api/service/remote_service_instances', {

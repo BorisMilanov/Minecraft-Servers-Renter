@@ -61,5 +61,9 @@ export function openDatabase(path = './data/funmov.sqlite') {
   if (!gameColumns.some(({ name }) => name === 'kind')) {
     db.exec("ALTER TABLE games ADD COLUMN kind TEXT NOT NULL DEFAULT 'survival'");
   }
+  // RAM (GB) and player limit chosen by the admin; NULL means "use the plan's".
+  if (!gameColumns.some(({ name }) => name === 'ram')) {
+    db.exec('ALTER TABLE games ADD COLUMN ram REAL; ALTER TABLE games ADD COLUMN players INTEGER');
+  }
   return db;
 }

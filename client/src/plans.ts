@@ -16,6 +16,8 @@ export const planLook: Record<string, { block: BlockKind; name: string }> = {
   free: { block: 'brick', name: 'Тухла' },
   paper3: { block: 'copper', name: 'Мед' },
   paper6: { block: 'diamond', name: 'Диамант' },
+  // Servers the admin creates with their own RAM.
+  custom: { block: 'amethyst', name: 'Админ' },
   // Retired plans: no longer sold, still shown for servers bought on them.
   paper5: { block: 'amethyst', name: 'Аметист' },
   paper7: { block: 'diamond', name: 'Диамант' },

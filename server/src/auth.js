@@ -20,6 +20,11 @@ export async function checkPassword(password, stored) {
   return timingSafeEqual(actual, Buffer.from(expected, 'hex'));
 }
 
+/** The admin is the account named ADMIN_USERNAME (see ensureAdmin below). */
+export function isAdmin(env, account) {
+  return Boolean(env.ADMIN_USERNAME) && account?.username?.toLowerCase() === env.ADMIN_USERNAME.trim().toLowerCase();
+}
+
 export function userAuth(db, env) {
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username COLLATE NOCASE)`);
   const router = Router();
@@ -33,6 +38,28 @@ export function userAuth(db, env) {
   const addUser = db.prepare('INSERT INTO users (id, email, username, password_hash) VALUES (?, ?, ?, ?)');
   // Real hash of a random value, so unknown usernames take as long as wrong passwords.
   const dummyHash = makePasswordHash(randomBytes(16).toString('hex'));
+
+  // Creates the admin account from ADMIN_USERNAME / ADMIN_PASSWORD on start, and
+  // resets its password when the setting changes. The password lives only in the
+  // server's settings file, never in the repository. Registration rejects names
+  // with a dot, so nobody can take a name like "boris.sandev" first.
+  async function ensureAdmin() {
+    const name = env.ADMIN_USERNAME?.trim();
+    const password = env.ADMIN_PASSWORD;
+    if (!name || !password) return;
+    if (password.length < 8) {
+      console.error('ADMIN_PASSWORD must have at least 8 characters; the admin account was not set up.');
+      return;
+    }
+    const user = findUser.get(name);
+    if (!user) {
+      const id = randomUUID();
+      addUser.run(id, `admin-${id}@local.invalid`, name, await makePasswordHash(password));
+    } else if (!(await checkPassword(password, user.password_hash))) {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await makePasswordHash(password), user.id);
+    }
+  }
+  const ready = ensureAdmin().catch((error) => console.error('Admin account setup failed', error.message));
 
   function sessionKey(req) {
     const token = req.headers.cookie?.split(';').map((s) => s.trim()).find((s) => s.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
@@ -110,7 +137,7 @@ export function userAuth(db, env) {
     startSession(req, res, user);
   });
 
-  router.get('/me', requireUser, (req, res) => res.json({ username: req.account.username }));
+  router.get('/me', requireUser, (req, res) => res.json({ username: req.account.username, admin: isAdmin(env, req.account) }));
 
   router.post('/logout', (req, res) => {
     const key = sessionKey(req);
@@ -119,5 +146,5 @@ export function userAuth(db, env) {
     res.sendStatus(204);
   });
 
-  return { router, requireUser };
+  return { router, requireUser, ready };
 }

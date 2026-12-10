@@ -9,13 +9,14 @@ export function SiteLayout({ children, route }: {
 }) {
   const { t, language, setLanguage } = useLanguage();
   const [username, setUsername] = useState('');
+  const [admin, setAdmin] = useState(false);
   const signedIn = Boolean(username);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     fetch('/api/me').then(response => response.ok ? response.json() : null)
-      .then(me => { if (active && me?.username) setUsername(me.username); }).catch(() => {});
+      .then(me => { if (active && me?.username) { setUsername(me.username); setAdmin(me.admin === true); } }).catch(() => {});
     return () => { active = false; };
   }, []);
   async function logout() {
@@ -35,6 +36,7 @@ export function SiteLayout({ children, route }: {
           <a href="/servers" aria-current={route === '/servers' ? 'page' : undefined}>{t("Публични сървъри")}</a>
           <a href="/account" aria-current={route === '/account' ? 'page' : undefined}>{t("Моите сървъри")}</a>
           <a href="/servers/new" aria-current={route === '/servers/new' ? 'page' : undefined}>{t("Добави сървър")}</a>
+          {admin && <a href="/admin" aria-current={route === '/admin' ? 'page' : undefined}>{t("Админ")}</a>}
           <button className="nav-action language-switch" type="button"
             aria-label={`${t('Език')}: ${language === 'bg' ? 'English' : 'Български'}`}
             lang={language === 'bg' ? 'en' : 'bg'}
