@@ -32,7 +32,7 @@ export async function startGames(db, env = {}) {
 
 /** Minimal MCSManager: one instance whose status goes 0 stopped -> 3 running -> 1 stopping -> 0. */
 export function fakeMcsManager() {
-  const state = { config: null, status: 0, deleted: false, stops: 0, info: { mcPingOnline: true, currentPlayers: 4, maxPlayers: 10 } };
+  const state = { config: null, status: 0, deleted: false, stops: 0, updates: 0, info: { mcPingOnline: true, currentPlayers: 4, maxPlayers: 10 } };
   const request = async (url, options) => {
     let data;
     if (url.pathname.endsWith('remote_service_instances')) {
@@ -40,6 +40,10 @@ export function fakeMcsManager() {
     } else if (url.pathname === '/api/instance' && options.method === 'POST') {
       state.config = JSON.parse(options.body);
       data = { instanceUuid: 'uuid' };
+    } else if (url.pathname === '/api/instance' && options.method === 'PUT') {
+      state.config = JSON.parse(options.body);
+      state.updates++;
+      data = {};
     } else if (url.pathname === '/api/instance' && options.method === 'DELETE') {
       if (state.status !== 0) throw new Error('Deleted before it stopped');
       state.deleted = true;

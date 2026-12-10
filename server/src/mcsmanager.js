@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { gamePlan } from './plans.js';
 import { kindEnv } from './serverKinds.js';
+import { versionEnv, withVersion } from './paper.js';
 
 export function createMcsManager(env, request, stopPoll = 2000) {
   const base = env.MCSM_URL || 'http://127.0.0.1:23333';
@@ -124,7 +125,7 @@ export function createMcsManager(env, request, stopPoll = 2000) {
           ports: [`${port}:25565/tcp`],
           // MCSManager mounts the instance workspace at docker.workingDir.
           extraVolumes: [],
-          env: ['TYPE=PAPER', `VERSION=${version}`, 'EULA=TRUE', 'ONLINE_MODE=TRUE',
+          env: ['TYPE=PAPER', ...versionEnv(version), 'EULA=TRUE', 'ONLINE_MODE=TRUE',
             'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, `MAX_PLAYERS=${plan.players}`,
             'VIEW_DISTANCE=6', 'SIMULATION_DISTANCE=4', ...kindEnv(kind)],
         },
@@ -134,16 +135,23 @@ export function createMcsManager(env, request, stopPoll = 2000) {
       const detail = await api('/api/instance', query);
       if ([2, 3].includes(detail.status)) return;
       if (detail.status !== 0) throw new Error('MCSManager instance is busy.');
+      // Servers created on an older version follow the current one (see paper.js).
+      let config = detail.config;
+      const updatedEnv = config?.docker && withVersion(config.docker.env, version);
+      if (updatedEnv) {
+        config = { ...config, docker: { ...config.docker, env: updatedEnv } };
+        await api('/api/instance', query, config, 'PUT');
+      }
       try {
         await api('/api/protected_instance/open', query);
       } catch (error) {
-        const docker = detail.config?.docker;
+        const docker = config?.docker;
         const legacyRoot = (env.MCSM_GAME_DATA_ROOT || '/srv/funmov-worlds').replace(/\/+$/, '');
         const legacyMount = `${legacyRoot}/${id}|/data`;
         if (!/duplicate mount point.*\/data\b/i.test(error.message) ||
             docker?.workingDir !== '/data' || !docker.extraVolumes?.includes(legacyMount)) throw error;
         await api('/api/instance', query, {
-          ...detail.config,
+          ...config,
           docker: { ...docker, extraVolumes: docker.extraVolumes.filter((mount) => mount !== legacyMount) },
         }, 'PUT');
         await api('/api/protected_instance/open', query);

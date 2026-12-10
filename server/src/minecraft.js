@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { createMcsManager } from './mcsmanager.js';
 import { gamePlan } from './plans.js';
 import { kindEnv } from './serverKinds.js';
+import { MINECRAFT_VERSION, versionEnv } from './paper.js';
 
 const docker = promisify(execFile);
 const reserved = new Set(['www', 'play', 'api', 'admin', 'panel', 'mail', 'node', 'mc-node', 'hosting', 'status']);
@@ -17,7 +18,7 @@ export function minecraft(env, run = docker, request = fetch) {
   const domain = (env.GAME_DOMAIN || DEFAULT_DOMAIN).toLowerCase().replace(/^\.+|\.+$/g, '');
   if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) throw new Error('Invalid GAME_DOMAIN.');
   const target = (env.GAME_DNS_TARGET || `mc-node.${domain}`).toLowerCase().replace(/\.$/, '');
-  const version = '26.3';
+  const version = MINECRAFT_VERSION; // 'LATEST', see paper.js
   const host = env.GAME_HOST || '192.168.0.160';
   const addressMode = env.GAME_ADDRESS_MODE || 'ip';
   if (!['ip', 'domain'].includes(addressMode)) throw new Error('Invalid GAME_ADDRESS_MODE.');
@@ -117,7 +118,7 @@ export function minecraft(env, run = docker, request = fetch) {
             '--cpus', '1.5', '--pids-limit', '256', '--security-opt', 'no-new-privileges',
             '--log-driver', 'local', '--publish', `${host}:${port}:25565/tcp`,
             '--mount', `type=volume,source=${name},target=/data`,
-            '--env', 'EULA=TRUE', '--env', 'TYPE=PAPER', '--env', `VERSION=${version}`,
+            '--env', 'EULA=TRUE', '--env', 'TYPE=PAPER', ...versionEnv(version).flatMap((entry) => ['--env', entry]),
             '--env', 'INIT_MEMORY=512M', '--env', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, '--env', `MAX_PLAYERS=${plan.players}`,
             '--env', 'VIEW_DISTANCE=6', '--env', 'SIMULATION_DISTANCE=4', '--env', 'ONLINE_MODE=TRUE',
             '--env', 'ENABLE_RCON=FALSE', ...kindEnv(game.kind).flatMap((entry) => ['--env', entry]),

@@ -29,6 +29,11 @@ export async function servers(path = '', body?: object, gameId = ''): Promise<Da
   return data;
 }
 
+/** "LATEST" means servers follow the newest Minecraft release (server/src/paper.js). */
+export function versionLabel(version: string, t: (text: string) => string) {
+  return version === 'LATEST' ? t('най-нова версия') : version;
+}
+
 export const stateLabels: Record<string, string> = {
   provisioning: 'Настройва се', started: 'Работи', failed: 'Грешка',
   checkout: 'Чака плащане', suspended: 'Спрян', deleting: 'Изтрива се',
@@ -192,7 +197,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
             <BlockArt kind={look.block} className="summary-block" />
             <div>
               <strong>{t(look.name)}</strong>
-              <span>PaperMC{data ? ` ${data.version}` : ''} · Java 25</span>
+              <span>PaperMC{data ? ` ${versionLabel(data.version, t)}` : ''} · Java 25</span>
             </div>
           </div>
           <dl className="summary-specs">
@@ -240,7 +245,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
       <div className="manage-identity">
         <span className={`status status-${game.state}`}>{t(stateLabels[game.state])}</span>
         <h1 id="server-title">{game.slug}</h1>
-        <p>{t(kindFor(game.kind).name)} · PaperMC {data.version} · Java 25{gamePlan && ` · ${gamePlan.ram} GB RAM · ${gamePlan.players} ${t("играчи")}`}</p>
+        <p>{t(kindFor(game.kind).name)} · PaperMC {versionLabel(data.version, t)} · Java 25{gamePlan && ` · ${gamePlan.ram} GB RAM · ${gamePlan.players} ${t("играчи")}`}</p>
       </div>
       <div className="connection">
         <span className="connection-label">{t("Адрес за игра")}</span>

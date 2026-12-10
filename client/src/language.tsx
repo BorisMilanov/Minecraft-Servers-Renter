@@ -30,6 +30,7 @@ const english = new Map<string, string>([
   ["В момента няма работещи сървъри.","No servers are running right now."],
   ["Създай свой и той ще се появи тук.","Create your own and it will appear here."],
   ["Онлайн","Online"],
+  ["най-нова версия","latest version"],
   // Admin panel
   ["Админ","Admin"],
   ["Админ панел","Admin panel"],

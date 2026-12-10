@@ -28,8 +28,9 @@ test('provisions one Docker container and one SRV record across retries', async 
   await service.provision(game);
   await service.provision(game);
   assert.equal(args.filter((command) => command.includes('create')).length, 1);
-  assert.ok(args.some((command) => command.includes('create') && command.includes('VERSION=26.3')));
-  assert.equal(minecraft({ MINECRAFT_VERSION: '1.21.11' }).version, '26.3');
+  assert.ok(args.some((command) => command.includes('create') && command.includes('VERSION=LATEST')
+    && command.includes('PAPER_CHANNEL=experimental')));
+  assert.equal(minecraft({ MINECRAFT_VERSION: '1.21.11' }).version, 'LATEST');
   assert.ok(args.some((command) => command.includes('create') && command.includes('TYPE=PAPER')));
   assert.equal(args.filter((command) => command.includes('start')).length, 1);
   assert.ok(args.some((command) => command.includes('192.168.0.160:25566:25565/tcp')));

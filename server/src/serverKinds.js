@@ -6,9 +6,10 @@
 // Modrinth has no build for that version, it is skipped with a warning instead of
 // stopping the server, and it is installed on a later start once a build exists.
 //
-// Checked 2026-12-10 for Minecraft 26.3 (Paper):
-//   lifestealz 2.21.1, luckperms v5.5.71, chunky 1.5.66 - available
-//   essentialsx - newest Paper build supports 26.1.2, so skipped until it is updated
+// Servers run the latest Minecraft (paper.js). Checked 2026-12-10:
+//   26.3: lifestealz 2.21.1, luckperms v5.5.71, chunky 1.5.66 available; essentialsx only up to 26.1.2
+//   26.4 (released 2026-12-08): none of the four have a build yet, so Lifesteal
+//   servers start without them and get them on a restart once they are released.
 // spark is not listed: Paper already ships it (the /spark command).
 export const serverKinds = {
   survival: { plugins: [] },
