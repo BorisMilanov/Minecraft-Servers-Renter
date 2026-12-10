@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { minecraft, validSlug } from './minecraft.js';
 import { plans } from './plans.js';
+import { serverKinds } from './serverKinds.js';
 import { createBilling } from './billing.js';
 
 function checkoutUnavailable(res, error) {
@@ -58,8 +59,8 @@ export function gameRoutes(db, env) {
   function dashboard(userId, gameId) {
     const all = find.all(userId);
     const game = gameId ? all.find((item) => item.id === gameId) : all[0];
-    return { games: all.map(({ id, slug }) => ({ id, slug })), enabled: host.enabled, billingReady: billing.ready, plans, available: available(), version: host.version, game: game ? {
-      id: game.id, slug: game.slug, address: host.address(game), state: game.state,
+    return { games: all.map(({ id, slug, state, kind }) => ({ id, slug, state, kind })), enabled: host.enabled, billingReady: billing.ready, plans, available: available(), version: host.version, game: game ? {
+      id: game.id, slug: game.slug, address: host.address(game), state: game.state, kind: game.kind,
       plan: game.plan, billingStatus: game.billing_status, hasSubscription: Boolean(game.customer_id),
       paymentProvider: game.payment_provider,
       canManageWhitelist: host.canManageWhitelist(game),
@@ -148,6 +149,8 @@ export function gameRoutes(db, env) {
     if (req.body?.acceptEula !== true) return res.status(400).json({ error: 'Приеми Minecraft EULA.' });
     const plan = req.body?.plan || 'free';
     if (!Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Invalid hosting plan.' });
+    const kind = req.body?.kind ?? 'survival';
+    if (typeof kind !== 'string' || !Object.hasOwn(serverKinds, kind)) return res.status(400).json({ error: 'Невалиден тип сървър.' });
     if (plan !== 'free' && !billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
     // No await between this check and the INSERT below, so two requests cannot both take the last place.
     if (available()[plan] <= 0) return res.status(409).json({ error: 'Няма свободни места за този план. Избери друг план.' });
@@ -156,9 +159,9 @@ export function gameRoutes(db, env) {
     let port = first;
     while (used.has(port)) port++;
     if (port > last) return res.status(409).json({ error: 'Всички места са заети.' });
-    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, state: plan === 'free' ? 'provisioning' : 'checkout' };
-    db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider, plan) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(game.id, req.account.id, slug, port, game.state, game.provider, plan);
+    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, kind, state: plan === 'free' ? 'provisioning' : 'checkout' };
+    db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider, plan, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(game.id, req.account.id, slug, port, game.state, game.provider, plan, kind);
     if (plan !== 'free') {
       try { return res.json({ ...dashboard(req.account.id, game.id), checkoutUrl: await billing.checkout(game, req.account.email) }); }
       catch (error) { return checkoutUnavailable(res, error); }
@@ -179,6 +182,34 @@ export function gameRoutes(db, env) {
     void provision(game);
     res.status(202).json(dashboard(req.account.id, game.id));
   });
+
+  // Public list of running servers, mounted before login is required (index.js).
+  // Player counts are cached so visitors cannot flood MCSManager with requests.
+  const publicRouter = Router();
+  const statusCache = new Map();
+  async function liveStatus(game) {
+    const cached = statusCache.get(game.id);
+    if (cached && Date.now() - cached.at < 15000) return cached.value;
+    let value = null;
+    try { value = await host.status(game); } catch { /* Shown as "unknown" on the page. */ }
+    statusCache.set(game.id, { at: Date.now(), value });
+    return value;
+  }
+  const running = db.prepare("SELECT id, slug, port, plan, kind, provider FROM games WHERE state = 'started' ORDER BY slug");
+  publicRouter.get('/public/servers', async (_req, res) => {
+    const rows = running.all();
+    for (const id of statusCache.keys()) if (!rows.some((row) => row.id === id)) statusCache.delete(id);
+    const list = await Promise.all(rows.map(async (game) => {
+      const status = await liveStatus(game);
+      const plan = plans[game.plan] ?? plans.free;
+      return {
+        slug: game.slug, kind: game.kind, plan: game.plan, address: host.address(game), ram: plan.ram,
+        online: status ? status.online : null, players: status?.players ?? null, maxPlayers: status?.maxPlayers ?? plan.players,
+      };
+    }));
+    res.json({ version: host.version, servers: list });
+  });
+  router.public = publicRouter;
   return router;
 }
 

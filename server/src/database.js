@@ -57,5 +57,9 @@ export function openDatabase(path = './data/funmov.sqlite') {
   if (!gameColumns.some(({ name }) => name === 'payment_provider')) {
     db.exec("ALTER TABLE games ADD COLUMN payment_provider TEXT NOT NULL DEFAULT 'stripe'; ALTER TABLE games ADD COLUMN paid_until INTEGER");
   }
+  // Added after the games_multi rebuild above, which copies a fixed column list.
+  if (!gameColumns.some(({ name }) => name === 'kind')) {
+    db.exec("ALTER TABLE games ADD COLUMN kind TEXT NOT NULL DEFAULT 'survival'");
+  }
   return db;
 }

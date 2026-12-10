@@ -1,7 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { plans } from './plans.js';
+import { kindEnv } from './serverKinds.js';
 
-export function createMcsManager(env, request) {
+export function createMcsManager(env, request, stopPoll = 2000) {
   const base = env.MCSM_URL || 'http://127.0.0.1:23333';
   const configured = Boolean(env.MCSM_API_KEY && env.MCSM_DAEMON_ID);
 
@@ -53,12 +54,27 @@ export function createMcsManager(env, request) {
       if (!matches.length) return;
       if (matches.length !== 1) throw new Error('Ambiguous instance.');
       const query = { uuid: matches[0].instanceUuid };
-      const detail = await api('/api/instance', query);
+      // Stop the server and wait for it (stopTimeout is 60 s), so one click deletes it.
+      let detail = await api('/api/instance', query);
       if (detail.status !== 0) {
-        await api('/api/protected_instance/stop', query);
-        throw new Error('Server is stopping. Retry deletion shortly.');
+        if (detail.status !== 1) await api('/api/protected_instance/stop', query);
+        for (let waited = 0; detail.status !== 0 && waited < 75000; waited += stopPoll) {
+          await delay(stopPoll);
+          detail = await api('/api/instance', query);
+        }
+        if (detail.status !== 0) throw new Error('Server is stopping. Retry deletion shortly.');
       }
       await api('/api/instance', {}, { uuids: [query.uuid], deleteFile: true }, 'DELETE');
+    },
+    /** Online state and player count from MCSManager's Minecraft ping. */
+    async status(game) {
+      const detail = await api('/api/instance', await instanceQuery(game));
+      const count = (value) => (Number.isInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null);
+      return {
+        online: detail.status === 3 && detail.info?.mcPingOnline !== false,
+        players: count(detail.info?.currentPlayers),
+        maxPlayers: count(detail.info?.maxPlayers),
+      };
     },
     async stop(game) {
       const query = await instanceQuery(game);
@@ -84,7 +100,7 @@ export function createMcsManager(env, request) {
       }
       return false;
     },
-    async start({ id, slug, port, plan: planId = 'free' }, version) {
+    async start({ id, slug, port, plan: planId = 'free', kind = 'survival' }, version) {
       const plan = plans[planId];
       if (!configured) throw new Error('Set MCSM_API_KEY and MCSM_DAEMON_ID.');
       const nickname = `funmov-${slug}-${id}`;
@@ -109,7 +125,7 @@ export function createMcsManager(env, request) {
           extraVolumes: [],
           env: ['TYPE=PAPER', `VERSION=${version}`, 'EULA=TRUE', 'ONLINE_MODE=TRUE',
             'ENABLE_RCON=FALSE', 'INIT_MEMORY=512M', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, `MAX_PLAYERS=${plan.players}`,
-            'VIEW_DISTANCE=6', 'SIMULATION_DISTANCE=4'],
+            'VIEW_DISTANCE=6', 'SIMULATION_DISTANCE=4', ...kindEnv(kind)],
         },
       });
       if (!instance?.instanceUuid) throw new Error('MCSManager did not return an instance UUID.');

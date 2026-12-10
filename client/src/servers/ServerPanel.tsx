@@ -3,9 +3,10 @@ import { ServerAdmin } from './ServerAdmin';
 import { useEffect, useState, type FormEvent } from 'react';
 import { BlockArt, PixelIcon } from '../components/Art';
 import { euros, lookFor, planCatalog, type Plan } from '../plans';
+import { kindFor, kindIds, serverKinds, type ServerKind } from '../serverKinds';
 
 type Dashboard = {
-  games: { id: string; slug: string }[];
+  games: { id: string; slug: string; state?: string; kind?: string }[];
   enabled: boolean;
   version: string;
   billingReady: boolean;
@@ -13,7 +14,7 @@ type Dashboard = {
   /** Free places left per plan. */
   available?: Record<string, number>;
   checkoutUrl?: string;
-  game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; hasSubscription: boolean; paymentProvider: string } | null;
+  game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; kind?: string; hasSubscription: boolean; paymentProvider: string } | null;
 };
 
 export async function servers(path = '', body?: object, gameId = ''): Promise<Dashboard> {
@@ -28,7 +29,7 @@ export async function servers(path = '', body?: object, gameId = ''): Promise<Da
   return data;
 }
 
-const stateLabels = {
+export const stateLabels: Record<string, string> = {
   provisioning: 'Настройва се', started: 'Работи', failed: 'Грешка',
   checkout: 'Чака плащане', suspended: 'Спрян', deleting: 'Изтрива се',
 };
@@ -44,6 +45,10 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const [plan, setPlan] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
     return ['free', 'paper3', 'paper5', 'paper7'].includes(requested) ? requested : 'free';
+  });
+  const [kind, setKind] = useState<ServerKind>(() => {
+    const requested = new URLSearchParams(window.location.search).get('kind');
+    return kindIds.includes(requested as ServerKind) ? requested as ServerKind : 'survival';
   });
   const [deleting, setDeleting] = useState(false);
   const [confirmName, setConfirmName] = useState('');
@@ -93,7 +98,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void submit('', { slug: form.get('slug'), acceptEula: form.get('eula') === 'on', plan });
+    void submit('', { slug: form.get('slug'), acceptEula: form.get('eula') === 'on', plan, kind });
   }
 
   async function copyAddress(address: string) {
@@ -149,6 +154,26 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
               })}
             </div>
           </fieldset>
+          <fieldset className="panel" disabled={!data || pending}>
+            <legend className="panel-title">{t("Тип сървър")}</legend>
+            <div className="plan-options">
+              {kindIds.map((id) => {
+                const item = serverKinds[id];
+                return <label className="plan-option" key={id}>
+                  <input type="radio" name="kind" value={id} checked={kind === id} onChange={() => setKind(id)} />
+                  {id === 'lifesteal' ? <PixelIcon name="heart" className="plan-option-block kind-icon" />
+                    : <BlockArt kind="grass" className="plan-option-block" />}
+                  <span className="plan-option-text">
+                    <strong>{t(item.name)}</strong>
+                    <span>{t(item.description)}</span>
+                    {item.plugins.length > 0 && <span className="kind-plugins">{t("Плъгини")}: {item.plugins.join(', ')}</span>}
+                  </span>
+                  <span className="plan-option-check" aria-hidden="true"><PixelIcon name="check" /></span>
+                  {kind === id && <span className="visually-hidden">{t("Избран")}</span>}
+                </label>;
+              })}
+            </div>
+          </fieldset>
           <div className="panel">
             <label className="panel-title" htmlFor="game-slug">{t("Име на сървъра")}</label>
             <input id="game-slug" name="slug" placeholder="game" required minLength={3} maxLength={24}
@@ -170,6 +195,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
             </div>
           </div>
           <dl className="summary-specs">
+            <div><dt>{t("Тип")}</dt><dd>{t(kindFor(kind).name)}</dd></div>
             <div><dt>{t("Памет")}</dt><dd>{selectedPlan?.ram} GB RAM</dd></div>
             <div><dt>{t("Играчи")}</dt><dd>{selectedPlan?.players}</dd></div>
           </dl>
@@ -212,7 +238,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
       <div className="manage-identity">
         <span className={`status status-${game.state}`}>{t(stateLabels[game.state])}</span>
         <h1 id="server-title">{game.slug}</h1>
-        <p>PaperMC {data.version} · Java 25{gamePlan && ` · ${gamePlan.ram} GB RAM · ${gamePlan.players} ${t("играчи")}`}</p>
+        <p>{t(kindFor(game.kind).name)} · PaperMC {data.version} · Java 25{gamePlan && ` · ${gamePlan.ram} GB RAM · ${gamePlan.players} ${t("играчи")}`}</p>
       </div>
       <div className="connection">
         <span className="connection-label">{t("Адрес за игра")}</span>
@@ -268,6 +294,9 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
               onClick={() => void submit('/retry', {})}>{t("Опитай отново")}</button>}
             <button className="button button-secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>{t("Обнови")}</button>
           </div>
+          {kindFor(game.kind).plugins.length > 0 && <p className="hint">
+            {t("Плъгини")}: {kindFor(game.kind).plugins.join(', ')}. {t("Инсталират се автоматично при всяко стартиране, когато има версия за този Minecraft.")}
+          </p>}
           {state === 'started' && <p className="hint">{t("Добавянето на плъгини става през файловия панел на хостинга.")}{' '}
             <a href="https://docs.papermc.io/paper/adding-plugins/" target="_blank" rel="noreferrer">{t("Как се добавят плъгини")}</a>
           </p>}

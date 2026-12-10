@@ -288,6 +288,7 @@ export function BlockArt({ kind, className }: { kind: BlockKind; className?: str
 
 const iconPalette: Record<string, string> = {
   X: '#0b0e0c', W: '#f3ead2', L: '#9a907a', G: '#9fe04a', H: '#d6ff9a', C: '#ffc65c', D: '#c9802c', B: '#5fe3e0',
+  R: '#d8343b', P: '#ff9a8f',
 };
 
 const icons = {
@@ -295,6 +296,7 @@ const icons = {
   plugin: ['....XX......', '...XHGX.....', '.XXXGGXXXX..', '.XHHGGGGGX..', '.XHGGGGGGXX.', '.XGGGGGGGGGX', '.XGGGGGGGGGX', '.XGGGGGGGXX.', '.XGGGGGGGX..', '.XGGGGGGGX..', '.XXXXXXXXX..', '............'],
   java: ['...W..W.....', '....W..W....', '...W..W.....', '............', '.XXXXXXXX...', '.XCCCCCCXXX.', '.XCDCCCCX.X.', '.XCDCCCCX.X.', '.XCCCCCCXXX.', '..XCCCCX....', '...XXXX.....', '............'],
   check: ['............', '..........X.', '.........XGX', '........XGX.', '.X.....XGX..', 'XGX...XGX...', '.XGX.XGX....', '..XGXGX.....', '...XGX......', '....X.......', '............', '............'],
+  heart: ['............', '.XXX...XXX..', 'XRRRX.XRRRX.', 'XRPRRXRRRRX.', 'XRPRRRRRRRX.', 'XRRRRRRRRRX.', '.XRRRRRRRX..', '..XRRRRRX...', '...XRRRX....', '....XRX.....', '.....X......', '............'],
 };
 
 export function PixelIcon({ name, className }: { name: keyof typeof icons; className?: string }) {

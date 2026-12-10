@@ -33,11 +33,12 @@ function checkApiRequest(req, res, next) {
 }
 const parseApiBody = express.json({ limit: '8kb' });
 app.use('/api', checkApiRequest, parseApiBody, auth.router);
+app.use('/api', games.public);
 app.use('/api', auth.requireUser, games);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Няма такъв API адрес.' }));
 const frontend = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 app.use(express.static(frontend));
-app.get(['/', '/login', '/register', '/account', '/servers/new'], (_req, res) => res.sendFile('index.html', { root: frontend }));
+app.get(['/', '/login', '/register', '/account', '/servers', '/servers/new'],(_req, res) => res.sendFile('index.html', { root: frontend }));
 app.use((error, _req, res, next) => {
   if (res.headersSent) return next(error);
   const status = [400, 404, 413].includes(error.status) ? error.status : 500;

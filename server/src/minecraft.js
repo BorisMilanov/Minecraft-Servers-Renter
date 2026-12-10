@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createMcsManager } from './mcsmanager.js';
 import { plans } from './plans.js';
+import { kindEnv } from './serverKinds.js';
 
 const docker = promisify(execFile);
 const reserved = new Set(['www', 'play', 'api', 'admin', 'panel', 'mail', 'node', 'mc-node', 'hosting', 'status']);
@@ -88,6 +89,8 @@ export function minecraft(env, run = docker, request = fetch) {
       if (dns) await deleteSubdomain(game);
     },
     canManageWhitelist: (game) => game.provider === 'mcsmanager' && manager.configured,
+    // Player counts come from MCSManager's ping; Docker-only servers report none.
+    status: (game) => ((game.provider || provider) === 'mcsmanager' && manager.configured ? manager.status(game) : null),
     whitelist: (game, action, player) => manager.whitelist(game, action, player),
     whitelistNames: (game) => manager.whitelistNames(game),
     async stop(game) {
@@ -117,7 +120,8 @@ export function minecraft(env, run = docker, request = fetch) {
             '--env', 'EULA=TRUE', '--env', 'TYPE=PAPER', '--env', `VERSION=${version}`,
             '--env', 'INIT_MEMORY=512M', '--env', `MAX_MEMORY=${plan.ram * 1024 - 512}M`, '--env', `MAX_PLAYERS=${plan.players}`,
             '--env', 'VIEW_DISTANCE=6', '--env', 'SIMULATION_DISTANCE=4', '--env', 'ONLINE_MODE=TRUE',
-            '--env', 'ENABLE_RCON=FALSE', 'itzg/minecraft-server:java25',
+            '--env', 'ENABLE_RCON=FALSE', ...kindEnv(game.kind).flatMap((entry) => ['--env', entry]),
+            'itzg/minecraft-server:java25',
           ], 180000);
         }
         const state = await command(['inspect', '--format', '{{index .Config.Labels "funmov.game"}} {{.State.Running}}', name]);

@@ -314,6 +314,17 @@ fieldset:disabled .plan-option { cursor: progress; opacity: .7; }
 .plan-option-text .plan-option-places { font-size: .8rem; }
 .plan-option-full { opacity: .55; cursor: not-allowed; }
 .plan-option-full .plan-option-places { color: var(--lantern); font-weight: 700; }
+/* Server type choice (Survival / Lifesteal) */
+.kind-icon { padding: 6px; }
+.plan-option-text .kind-plugins { color: var(--diamond); font-size: .8rem; }
+/* My servers: delete from the list */
+.world-identity .status { margin-top: 8px; }
+.world-delete-button { justify-self: start; }
+.world-delete { display: grid; padding-top: 4px; border-top: 2px dashed #3d4a42; }
+/* Public servers */
+.world-online { position: absolute; left: 10px; top: 10px; }
+.world-players { color: var(--cream-muted); font-size: .9rem; margin-top: 4px; }
+.world-players strong { color: var(--lime); }
 .plan-option-check { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; background: var(--charcoal); border: 2px solid var(--ink); display: grid; place-items: center; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; }
 .plan-option-check svg { width: 18px; height: 18px; }
 .plan-option:has(input:checked) .plan-option-check { opacity: 1; transform: none; }
