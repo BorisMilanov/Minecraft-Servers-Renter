@@ -149,12 +149,13 @@ export function gameRoutes(db, env, { stripe } = {}) {
     const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim().toLowerCase() : '';
     if (!validSlug(slug, host.target, host.domain)) return res.status(400).json({ error: 'Въведи име от 3 до 24 латински букви, цифри или тирета. Започни и завърши с буква или цифра.' });
     if (req.body?.acceptEula !== true) return res.status(400).json({ error: 'Приеми Minecraft EULA.' });
-    // Only paid plans can be bought; the retired free plan is rejected here.
+    // Retired plans (see plans.js) are not in `plans`, so they are rejected here.
     const plan = req.body?.plan;
-    if (typeof plan !== 'string' || !Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Избери платен план.' });
+    if (typeof plan !== 'string' || !Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Избери план.' });
+    const paid = plans[plan].cents > 0;
     const kind = req.body?.kind ?? 'survival';
     if (typeof kind !== 'string' || !Object.hasOwn(serverKinds, kind)) return res.status(400).json({ error: 'Невалиден тип сървър.' });
-    if (!billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
+    if (paid && !billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
     // No await between this check and the INSERT below, so two requests cannot both take the last place.
     if (available()[plan] <= 0) return res.status(409).json({ error: 'Няма свободни места за този план. Избери друг план.' });
     if (db.prepare('SELECT 1 FROM games WHERE slug = ?').get(slug)) return res.status(409).json({ error: 'Това име вече е заето.' });
@@ -162,12 +163,16 @@ export function gameRoutes(db, env, { stripe } = {}) {
     let port = first;
     while (used.has(port)) port++;
     if (port > last) return res.status(409).json({ error: 'Всички места са заети.' });
-    // Reserved until paid; billing starts the server once Stripe confirms the payment.
-    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, kind, state: 'checkout' };
+    // Paid servers are reserved until Stripe confirms the payment; free ones start now.
+    const game = { id: randomUUID(), slug, port, provider: host.provider, plan, kind, state: paid ? 'checkout' : 'provisioning' };
     db.prepare("INSERT INTO games (id, user_id, slug, port, state, provider, plan, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(game.id, req.account.id, slug, port, game.state, game.provider, plan, kind);
-    try { return res.json({ ...dashboard(req.account.id, game.id), checkoutUrl: await billing.checkout(game, req.account.email) }); }
-    catch (error) { return checkoutUnavailable(res, error); }
+    if (paid) {
+      try { return res.json({ ...dashboard(req.account.id, game.id), checkoutUrl: await billing.checkout(game, req.account.email) }); }
+      catch (error) { return checkoutUnavailable(res, error); }
+    }
+    void provision(game);
+    res.status(202).json(dashboard(req.account.id, game.id));
   });
   router.post('/servers/retry', async (req, res) => {
     if (!host.enabled) return res.status(503).json({ error: 'Създаването на сървъри още се настройва.' });

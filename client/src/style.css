@@ -226,6 +226,7 @@ footer::before { content: ""; position: absolute; inset: 0 0 auto; height: 24px;
 }
 .plan-card:hover { transform: translateY(-4px); }
 .plan-grass { --accent: #79bd4a; }
+.plan-brick { --accent: #d9735b; }
 .plan-copper { --accent: #e0956a; }
 .plan-amethyst { --accent: #b48cf0; }
 .plan-diamond { --accent: var(--diamond); }

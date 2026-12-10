@@ -33,16 +33,19 @@ export function HomePage() {
       <header className="section-heading">
         <p className="eyebrow">{t('Хостинг план')}</p>
         <h2 id="plans-title">{t('Планове')}</h2>
-        <p>{t('Всички планове се подновяват месечно през Stripe. Можеш да откажеш по всяко време.')}</p>
+        <p>{t('Тухла е безплатна и без карта. Платените планове се подновяват месечно през Stripe.')}</p>
       </header>
       <div className="plan-grid">
         {planIds.map(id => {
           const plan = planCatalog[id];
           const look = lookFor(id);
           return <article className={`plan-card plan-${look.block}`} key={id}>
+            {plan.cents === 0 && <span className="plan-badge">{t('Без карта')}</span>}
             <BlockArt kind={look.block} className="plan-block" />
             <h3>{t(look.name)}</h3>
-            <p className="plan-price">{euros(plan.cents)} <span>/ {t('месец')}</span></p>
+            <p className="plan-price">
+              {plan.cents === 0 ? t('Безплатно') : <>{euros(plan.cents)} <span>/ {t('месец')}</span></>}
+            </p>
             <dl className="plan-specs">
               <div><dt>{t('Памет')}</dt><dd>{plan.ram} GB RAM</dd></div>
               <div><dt>{t('Играчи')}</dt><dd>{plan.players}</dd></div>

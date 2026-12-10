@@ -44,7 +44,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const [gameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
   const [plan, setPlan] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('plan') || '';
-    return ['paper3', 'paper6'].includes(requested) ? requested : 'paper3';
+    return ['free', 'paper3', 'paper6'].includes(requested) ? requested : 'paper3';
   });
   const [kind, setKind] = useState<ServerKind>(() => {
     const requested = new URLSearchParams(window.location.search).get('kind');
@@ -119,7 +119,8 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
     const look = lookFor(plan);
     const left = (id: string) => data?.available?.[id];
     const soldOut = left(plan) === 0;
-    const blocked = pending || !!connectionError || !data?.enabled || soldOut || !data.billingReady;
+    const paid = (selectedPlan?.cents ?? 0) > 0;
+    const blocked = pending || !!connectionError || !data?.enabled || soldOut || (paid && !data.billingReady);
     return <div className="page create-page">
       <header className="page-heading">
         <div>
@@ -203,12 +204,12 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
             <span>{t("Общо на месец")}</span>
             <strong>{selectedPlan?.cents ? euros(selectedPlan.cents) : t("Безплатно")}</strong>
           </div>
-          <p className="hint">{t("Ще бъдеш пренасочен към Stripe за плащане.")}</p>
+          <p className="hint">{paid ? t("Ще бъдеш пренасочен към Stripe за плащане.") : t("Не е нужно плащане.")}</p>
           <button className="button button-large summary-submit" form="create-server" disabled={blocked}>
-            {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}
+            {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : paid ? `${t("Продължи към Stripe")} · ${monthlyPrice}` : t("Създай сървър")}
           </button>
           {soldOut && <p className="notice" role="status">{t("Няма свободни места за този план. Избери друг план.")}</p>}
-          {data && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
+          {data && paid && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
           {data && !data.enabled && <p className="notice" role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
           {!data && !error && <p className="hint" role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
           {problem}

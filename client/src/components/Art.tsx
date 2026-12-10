@@ -255,6 +255,7 @@ export function BiomeBanner({ biome }: { biome: Biome }) {
 
 const blockPalettes: Record<BlockKind, { top: string[]; side: string[]; edge?: string[] }> = {
   grass: { top: ['#6fb043', '#5f9e3a', '#7cc04d', '#558f33'], side: ['#8a5a36', '#7a4e2e', '#9b6a42', '#6a4328'], edge: ['#6fb043', '#5f9e3a'] },
+  brick: { top: ['#9c4a3a', '#b5583f', '#8a3f31', '#a8513c', '#b9aea2'], side: ['#9c4a3a', '#b5583f', '#8a3f31', '#a8513c', '#b9aea2', '#7a372b'] },
   copper: { top: ['#c46a3f', '#d27d4f', '#b25c34', '#e0956a', '#c46a3f', '#5fa58f'], side: ['#c46a3f', '#d27d4f', '#b25c34', '#e0956a', '#4f9a84'] },
   amethyst: { top: ['#8b5bd6', '#9d6fe3', '#7346b8', '#b48cf0', '#5f3a9e'], side: ['#8b5bd6', '#9d6fe3', '#7346b8', '#b48cf0', '#5f3a9e'] },
   diamond: { top: ['#5fe3e0', '#7ff0ec', '#48c9cc', '#a6fbf6', '#38aab0'], side: ['#5fe3e0', '#7ff0ec', '#48c9cc', '#a6fbf6', '#38aab0'] },
