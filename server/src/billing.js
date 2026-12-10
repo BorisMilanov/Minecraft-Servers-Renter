@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { plans } from './plans.js';
+import { planFor } from './plans.js';
 
 export function createBilling(db, env, host, provision, client) {
   const ready = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.PUBLIC_URL);
@@ -23,7 +23,7 @@ export function createBilling(db, env, host, provision, client) {
       let session;
       if (game.checkout_id) session = await stripe.checkout.sessions.retrieve(game.checkout_id);
       else {
-        const plan = plans[game.plan];
+        const plan = planFor(game.plan);
         session = await stripe.checkout.sessions.create({
           mode: 'subscription',
           customer_email: email, client_reference_id: game.id,
@@ -65,7 +65,7 @@ export function createBilling(db, env, host, provision, client) {
       const subscription = await stripe.subscriptions.retrieve(game.subscription_id);
       const items = subscription.items.data;
       const price = items[0]?.price;
-      const plan = plans[game.plan];
+      const plan = planFor(game.plan);
       const entitled = subscription.status === 'active' && subscription.metadata.gameId === id &&
         items.length === 1 && items[0].quantity === 1 && price.currency === 'eur' &&
         price.unit_amount === plan.cents && price.recurring?.interval === 'month' &&

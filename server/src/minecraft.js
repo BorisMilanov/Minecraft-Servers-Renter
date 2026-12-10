@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createMcsManager } from './mcsmanager.js';
-import { plans } from './plans.js';
+import { planFor } from './plans.js';
 import { kindEnv } from './serverKinds.js';
 
 const docker = promisify(execFile);
@@ -103,7 +103,7 @@ export function minecraft(env, run = docker, request = fetch) {
     address: ({ slug, port }) => dns ? `${slug}.${domain}` : `${host}:${port}`,
     async provision(game) {
       const { id, slug, port } = game;
-      const plan = plans[game.plan || 'free'];
+      const plan = planFor(game.plan || 'free');
       if ((game.provider || provider) === 'mcsmanager') {
         await manager.start(game, version);
       } else {

@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import express from 'express';
 import { createMcsManager } from '../src/mcsmanager.js';
 import { openDatabase } from '../src/database.js';
-import { gameRoutes } from '../src/games.js';
 import { kindEnv } from '../src/serverKinds.js';
+import { addUsers, startGames } from './helpers.js';
 
 // Minimal MCSManager: one instance whose status goes 0 stopped -> 3 running -> 1 stopping -> 0.
 function fakeMcsManager() {
@@ -63,39 +62,23 @@ test('reports players and deletes a running server in one call', async () => {
 
 test('lists running servers publicly and stores the chosen server type', async () => {
   const db = openDatabase(':memory:');
-  db.prepare('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)').run('a', 'a@example.com', 'hash');
-  const routes = gameRoutes(db, {
-    MINECRAFT_ENABLED: 'true', MINECRAFT_PROVIDER: 'mcsmanager', GAME_HOST: '192.168.0.156',
-    MCSM_URL: 'http://127.0.0.1:9', MCSM_API_KEY: 'key', MCSM_DAEMON_ID: 'daemon',
-  });
-  const app = express();
-  app.use(express.json());
-  app.use('/api', routes.public);
-  app.use((req, _res, next) => { req.account = { id: 'a' }; next(); });
-  app.use('/api', routes);
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
-  const base = `http://127.0.0.1:${server.address().port}/api`;
-  const create = (body) => fetch(`${base}/servers`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ acceptEula: true, plan: 'free', ...body }),
-  });
+  addUsers(db, 'a');
+  const { server, base, create } = await startGames(db, { GAME_HOST: '192.168.0.156' });
 
   try {
-    assert.equal((await create({ slug: 'bad-kind', kind: 'skyblock' })).status, 400);
-    const created = await (await create({ slug: 'hearts', kind: 'lifesteal' })).json();
+    assert.equal((await create('a', { slug: 'bad-kind', plan: 'paper3', kind: 'skyblock' })).status, 400);
+    const created = await (await create('a', { slug: 'hearts', plan: 'paper3', kind: 'lifesteal' })).json();
     assert.equal(created.game.kind, 'lifesteal');
     assert.equal(created.games[0].kind, 'lifesteal');
 
-    // Only running servers are public; MCSManager is unreachable here, so players are unknown.
+    // Only running servers are public (this one still waits for payment).
     assert.deepEqual((await (await fetch(`${base}/public/servers`)).json()).servers, []);
-    // Let the background start-up (which fails against the closed port) finish first.
-    while (db.prepare('SELECT state FROM games').get().state === 'provisioning') await new Promise((resolve) => setTimeout(resolve, 5));
     db.prepare("UPDATE games SET state = 'started'").run();
+    // MCSManager is unreachable here, so the player count is unknown.
     const [listed] = (await (await fetch(`${base}/public/servers`)).json()).servers;
     assert.deepEqual(listed, {
-      slug: 'hearts', kind: 'lifesteal', plan: 'free', address: '192.168.0.156:25567', ram: 1.5,
-      online: null, players: null, maxPlayers: 8,
+      slug: 'hearts', kind: 'lifesteal', plan: 'paper3', address: '192.168.0.156:25567', ram: 3,
+      online: null, players: null, maxPlayers: 10,
     });
   } finally {
     server.close();

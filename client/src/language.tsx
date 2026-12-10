@@ -23,6 +23,7 @@ const english = new Map<string, string>([
   ["Губиш сърце при смърт и печелиш сърце за всяко убийство.","Lose a heart when you die, gain a heart for every kill."],
   ["Инсталират се автоматично при всяко стартиране, когато има версия за този Minecraft.","They install automatically on every start when a build for this Minecraft version exists."],
   ["Невалиден тип сървър.","Invalid server type."],
+  ["Избери платен план.","Choose a paid plan."],
   ["Изтриване…","Deleting…"],
   ["Завърши или откажи поръчката от страницата на сървъра.","Finish or cancel the order on the server's page."],
   ["Влез в сървър на друг играч: копирай адреса и го въведи в Minecraft Java → Multiplayer → Direct Connection.","Join another player's server: copy the address and enter it in Minecraft Java → Multiplayer → Direct Connection."],
@@ -126,7 +127,7 @@ const english = new Map<string, string>([
   ["Този имейл вече има акаунт.","An account already exists for this email."],
   ["Грешен имейл или парола.","Incorrect email or password."],
   ["MinecraftRenterBid — Minecraft хостинг","MinecraftRenterBid — Minecraft hosting"],
-  ["Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenterBid.","Free Minecraft Java hosting with 1.5 GB of RAM from MinecraftRenterBid."],
+  ["Minecraft Java хостинг с Paper от €3.50 на месец от MinecraftRenterBid.","Minecraft Java hosting with Paper from €3.50 a month from MinecraftRenterBid."],
   // Redesign
   ["Наеми Minecraft сървър","Rent a Minecraft server"],
   ["Създай Paper сървър за Minecraft Java Edition, добави плъгини и играй с приятели.","Create a Paper server for Minecraft Java Edition, add plugins and play with friends."],
@@ -135,7 +136,7 @@ const english = new Map<string, string>([
   ["Добавяй Paper и Bukkit плъгини през файловия панел.","Add Paper and Bukkit plugins through the file manager."],
   ["Свързване по IP и порт директно от Minecraft Java.","Connect by IP and port straight from Minecraft Java."],
   ["Планове","Plans"],
-  ["Безплатният план е без карта. Платените се подновяват месечно през Stripe.","The free plan needs no card. Paid plans renew monthly through Stripe."],
+  ["Всички планове се подновяват месечно през Stripe. Можеш да откажеш по всяко време.","All plans renew monthly through Stripe. Cancel any time."],
   ["Трева","Grass"],
   ["Мед","Copper"],
   ["Аметист","Amethyst"],
@@ -225,7 +226,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language;
     document.title = t('MinecraftRenterBid — Minecraft хостинг');
     document.querySelector('meta[name="description"]')?.setAttribute(
-      'content', t('Безплатен Minecraft Java хостинг с 1,5 GB RAM от MinecraftRenterBid.'),
+      'content', t('Minecraft Java хостинг с Paper от €3.50 на месец от MinecraftRenterBid.'),
     );
     try { localStorage.setItem('funmov-language', language); }
     catch { /* The switch still works when storage is unavailable. */ }

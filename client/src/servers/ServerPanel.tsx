@@ -14,7 +14,7 @@ type Dashboard = {
   /** Free places left per plan. */
   available?: Record<string, number>;
   checkoutUrl?: string;
-  game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; kind?: string; hasSubscription: boolean; paymentProvider: string } | null;
+  game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; planInfo?: Plan; kind?: string; hasSubscription: boolean; paymentProvider: string } | null;
 };
 
 export async function servers(path = '', body?: object, gameId = ''): Promise<Dashboard> {
@@ -43,8 +43,8 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const [refresh, setRefresh] = useState(0);
   const [gameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
   const [plan, setPlan] = useState(() => {
-    const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
-    return ['free', 'paper3', 'paper5', 'paper7'].includes(requested) ? requested : 'free';
+    const requested = new URLSearchParams(window.location.search).get('plan') || '';
+    return ['paper3', 'paper6'].includes(requested) ? requested : 'paper3';
   });
   const [kind, setKind] = useState<ServerKind>(() => {
     const requested = new URLSearchParams(window.location.search).get('kind');
@@ -119,7 +119,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
     const look = lookFor(plan);
     const left = (id: string) => data?.available?.[id];
     const soldOut = left(plan) === 0;
-    const blocked = pending || !!connectionError || !data?.enabled || soldOut || (plan !== 'free' && !data.billingReady);
+    const blocked = pending || !!connectionError || !data?.enabled || soldOut || !data.billingReady;
     return <div className="page create-page">
       <header className="page-heading">
         <div>
@@ -203,12 +203,12 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
             <span>{t("Общо на месец")}</span>
             <strong>{selectedPlan?.cents ? euros(selectedPlan.cents) : t("Безплатно")}</strong>
           </div>
-          <p className="hint">{plan === 'free' ? t("Не е нужно плащане.") : t("Ще бъдеш пренасочен към Stripe за плащане.")}</p>
+          <p className="hint">{t("Ще бъдеш пренасочен към Stripe за плащане.")}</p>
           <button className="button button-large summary-submit" form="create-server" disabled={blocked}>
-            {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : plan === 'free' ? t("Създай сървър") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}
+            {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}
           </button>
           {soldOut && <p className="notice" role="status">{t("Няма свободни места за този план. Избери друг план.")}</p>}
-          {data && plan !== 'free' && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
+          {data && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
           {data && !data.enabled && <p className="notice" role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
           {!data && !error && <p className="hint" role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
           {problem}
@@ -227,7 +227,8 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
     {problem}
   </div>;
 
-  const gamePlan = data.plans[game.plan];
+  // planInfo also covers the retired free plan, which is no longer in data.plans.
+  const gamePlan = data.plans[game.plan] ?? game.planInfo;
   const look = lookFor(game.plan);
   const canDelete = !['checkout', 'provisioning'].includes(game.state);
   const isStripeCheckout = state === 'checkout' && game.paymentProvider === 'stripe';

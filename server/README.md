@@ -58,7 +58,7 @@ GAME_ADDRESS_MODE=ip
 
 ### Paper плъгини
 
-Новите инстанции използват Paper за Minecraft 26.3 и Java 25 по подразбиране. При безплатния план лимитът на контейнера е 1,5 GB, като 1024 MB са за Java heap. Преди активиране провери дали хостът има достатъчно RAM за броя едновременни инстанции.
+Новите инстанции използват Paper за Minecraft 26.3 и Java 25 по подразбиране. Лимитът на контейнера е RAM-ът на плана, като 512 MB под него остават извън Java heap. Преди активиране провери дали хостът има достатъчно RAM за броя едновременни инстанции.
 
 Потребител с файлов достъп до съответната инстанция в MCSManager може да качи съвместим `.jar` файл в папка `plugins` и да рестартира инстанцията. При директно Docker провизиране администраторът добавя файла в `plugins` в съответния `funmov-<id>` volume, монтиран като `/data`, и рестартира контейнера. Достъпът през сайта и достъпът през MCSManager са отделни.
 
@@ -66,7 +66,7 @@ GAME_ADDRESS_MODE=ip
 
 ### Stripe monthly plans
 
-Paid plans are 3 GB / 10 players for EUR 3.50, 5 GB / 20 players for EUR 5.50, and 7 GB / 30 players for EUR 7.50 each month. The free 1.5 GB / 8 player plan remains available. There is one server per account. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
+Paid plans are 3 GB / 10 players for EUR 3.50 (3 servers) and 6 GB / 25 players for EUR 7.50 (1 server) each month. The 5 GB and 7 GB plans were retired on 2026-12-10; servers already on them keep their RAM and price. The free plan was retired on 2026-12-10: new servers are paid only, and free servers created before keep running until deleted. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
 
 Set these values in server/.env on the API host:
 - STRIPE_SECRET_KEY — the Stripe account secret key, initially a test key.
