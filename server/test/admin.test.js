@@ -10,7 +10,7 @@ import { fakeMcsManager } from './helpers.js';
 
 // A test password, not the real one: the real one lives only in the server's settings.
 const env = {
-  ADMIN_USERNAME: 'boris.sandev', ADMIN_PASSWORD: 'test-admin-pass1', SECURE_COOKIE: 'false',
+  ADMIN_USERNAME: 'borissandev', ADMIN_PASSWORD: 'test-admin-pass1', SECURE_COOKIE: 'false',
   MINECRAFT_ENABLED: 'true', MINECRAFT_PROVIDER: 'mcsmanager',
   MCSM_URL: 'http://127.0.0.1:9', MCSM_API_KEY: 'key', MCSM_DAEMON_ID: 'daemon',
 };
@@ -37,13 +37,14 @@ async function start(db, settings = env) {
   return { server, call, login };
 }
 
-test('admin logs in as boris.sandev and creates servers with any RAM and type', async () => {
+test('admin logs in as borissandev and creates servers with any RAM and type', async () => {
   const db = openDatabase(':memory:');
   const { server, call, login } = await start(db);
   try {
-    // Nobody else can register the admin's name: registration rejects the dot.
-    assert.equal((await login('/register', 'boris.sandev', 'whatever1')).status, 400);
-    const admin = await login('/login', 'boris.sandev', 'test-admin-pass1');
+    // Nobody else can register the admin's name, in any letter case.
+    assert.equal((await login('/register', 'borissandev', 'whatever1')).status, 409);
+    assert.equal((await login('/register', 'BorisSandev', 'whatever1')).status, 409);
+    const admin = await login('/login', 'borissandev', 'test-admin-pass1');
     assert.equal(admin.status, 200);
     const player = await login('/register', 'steve', 'secret1');
 
@@ -65,7 +66,7 @@ test('admin logs in as boris.sandev and creates servers with any RAM and type', 
     const [hearts] = overview.servers;
     assert.deepEqual(
       { slug: hearts.slug, owner: hearts.owner, mine: hearts.mine, plan: hearts.plan, kind: hearts.kind, ram: hearts.ram, players: hearts.players, cents: hearts.cents },
-      { slug: 'hearts', owner: 'boris.sandev', mine: true, plan: 'custom', kind: 'lifesteal', ram: 12.5, players: 40, cents: 0 },
+      { slug: 'hearts', owner: 'borissandev', mine: true, plan: 'custom', kind: 'lifesteal', ram: 12.5, players: 40, cents: 0 },
     );
     assert.equal(overview.ramUsed, 12.5);
 
@@ -87,8 +88,8 @@ test('changing ADMIN_PASSWORD resets the admin password on the next start', asyn
   first.server.close();
   const second = await start(db, { ...env, ADMIN_PASSWORD: 'new-admin-pass2' });
   try {
-    assert.equal((await second.login('/login', 'boris.sandev', 'test-admin-pass1')).status, 401);
-    assert.equal((await second.login('/login', 'boris.sandev', 'new-admin-pass2')).status, 200);
+    assert.equal((await second.login('/login', 'borissandev', 'test-admin-pass1')).status, 401);
+    assert.equal((await second.login('/login', 'borissandev', 'new-admin-pass2')).status, 200);
   } finally {
     second.server.close();
   }

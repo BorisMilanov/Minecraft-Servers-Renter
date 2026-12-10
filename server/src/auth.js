@@ -41,8 +41,8 @@ export function userAuth(db, env) {
 
   // Creates the admin account from ADMIN_USERNAME / ADMIN_PASSWORD on start, and
   // resets its password when the setting changes. The password lives only in the
-  // server's settings file, never in the repository. Registration rejects names
-  // with a dot, so nobody can take a name like "boris.sandev" first.
+  // server's settings file, never in the repository. /register refuses the admin
+  // name, so nobody can take it before this runs.
   async function ensureAdmin() {
     const name = env.ADMIN_USERNAME?.trim();
     const password = env.ADMIN_PASSWORD;
@@ -114,6 +114,7 @@ export function userAuth(db, env) {
     if (input.password.length < 6 || input.password.length > 128) {
       return res.status(400).json({ error: 'Паролата трябва да е между 6 и 128 символа.' });
     }
+    if (isAdmin(env, input)) return res.status(409).json({ error: 'Това потребителско име вече е заето.' });
     const hash = await makePasswordHash(input.password);
     const id = randomUUID();
     try {
