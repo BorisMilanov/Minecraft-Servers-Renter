@@ -7,7 +7,7 @@ import { createBilling } from '../src/billing.js';
 test('Stripe checkout uses server prices and provisions once after verified payment', async () => {
   const db = openDatabase(':memory:');
   db.prepare('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)').run('user', 'test@example.com', 'hash');
-  db.prepare("INSERT INTO games (id,user_id,slug,port,state,plan) VALUES ('game','user','test',25566,'checkout','paper4')").run();
+  db.prepare("INSERT INTO games (id,user_id,slug,port,state,plan) VALUES ('game','user','test',25566,'checkout','paper5')").run();
   let paid = false;
   let status = 'active';
   let provisions = 0;
@@ -19,7 +19,7 @@ test('Stripe checkout uses server prices and provisions once after verified paym
         created++;
         assert.equal(params.mode, 'subscription');
         assert.equal(Object.hasOwn(params, 'payment_method_types'), false);
-        assert.equal(params.line_items[0].price_data.unit_amount, 420);
+        assert.equal(params.line_items[0].price_data.unit_amount, 550);
         assert.equal(params.line_items[0].price_data.recurring.interval, 'month');
         assert.equal(options.idempotencyKey, 'funmov-checkout-v2-game');
         return { id: 'cs_test', status: 'open', url: 'https://checkout.stripe.com/test' };
@@ -31,7 +31,7 @@ test('Stripe checkout uses server prices and provisions once after verified paym
     } },
     subscriptions: { async retrieve() {
       return { status, metadata: { gameId: 'game' }, items: { data: [{
-        quantity: 1, price: { currency: 'eur', unit_amount: 420, recurring: { interval: 'month', interval_count: 1 } },
+        quantity: 1, price: { currency: 'eur', unit_amount: 550, recurring: { interval: 'month', interval_count: 1 } },
       }] } };
     } },
     webhooks: new Stripe('sk_test_placeholder').webhooks,
@@ -39,7 +39,7 @@ test('Stripe checkout uses server prices and provisions once after verified paym
   const billing = createBilling(db, { STRIPE_SECRET_KEY: 'test', STRIPE_WEBHOOK_SECRET: 'whsec_test', PUBLIC_URL: 'https://example.com' },
     { async stop() { stops++; } }, async (game) => {
       provisions++;
-      assert.equal(game.plan, 'paper4');
+      assert.equal(game.plan, 'paper5');
       db.prepare("UPDATE games SET state = 'started' WHERE id = ?").run(game.id);
     }, client);
   const game = db.prepare('SELECT * FROM games').get();

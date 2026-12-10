@@ -66,7 +66,7 @@ GAME_ADDRESS_MODE=ip
 
 ### Stripe monthly plans
 
-Paid plans are 2 GB / 8 players for EUR 2.00, 4 GB / 16 players for EUR 4.20, and 8 GB / 32 players for EUR 10.00 each month. The free 1.5 GB / 8 player plan remains available. There is one server per account. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
+Paid plans are 3 GB / 10 players for EUR 3.50, 5 GB / 20 players for EUR 5.50, and 7 GB / 30 players for EUR 7.50 each month. The free 1.5 GB / 8 player plan remains available. There is one server per account. Paid Checkout currently creates a new server reservation. Existing servers require a separate migration to change plans.
 
 Set these values in server/.env on the API host:
 - STRIPE_SECRET_KEY — the Stripe account secret key, initially a test key.

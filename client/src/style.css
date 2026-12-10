@@ -311,6 +311,9 @@ fieldset:disabled .plan-option { cursor: progress; opacity: .7; }
 .plan-option-text strong { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
 .plan-option-text span { color: var(--cream-muted); font-size: .88rem; }
 .plan-option-text .plan-option-price { color: var(--accent); font-weight: 700; font-size: .95rem; }
+.plan-option-text .plan-option-places { font-size: .8rem; }
+.plan-option-full { opacity: .55; cursor: not-allowed; }
+.plan-option-full .plan-option-places { color: var(--lantern); font-weight: 700; }
 .plan-option-check { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; background: var(--charcoal); border: 2px solid var(--ink); display: grid; place-items: center; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; }
 .plan-option-check svg { width: 18px; height: 18px; }
 .plan-option:has(input:checked) .plan-option-check { opacity: 1; transform: none; }

@@ -47,10 +47,18 @@ export function gameRoutes(db, env) {
     return id ? db.prepare('SELECT * FROM games WHERE user_id = ? AND id = ?').get(req.account.id, id) : find.get(req.account.id);
   }
 
+  // Free places per plan. Every server row counts, including pending checkouts,
+  // until it is deleted (expired checkouts are removed by billing).
+  const countByPlan = db.prepare("SELECT COALESCE(plan, 'free') AS plan, COUNT(*) AS used FROM games GROUP BY 1");
+  function available() {
+    const used = Object.fromEntries(countByPlan.all().map((row) => [row.plan, row.used]));
+    return Object.fromEntries(Object.entries(plans).map(([id, plan]) => [id, Math.max(0, plan.slots - (used[id] || 0))]));
+  }
+
   function dashboard(userId, gameId) {
     const all = find.all(userId);
     const game = gameId ? all.find((item) => item.id === gameId) : all[0];
-    return { games: all.map(({ id, slug }) => ({ id, slug })), enabled: host.enabled, billingReady: billing.ready, plans, version: host.version, game: game ? {
+    return { games: all.map(({ id, slug }) => ({ id, slug })), enabled: host.enabled, billingReady: billing.ready, plans, available: available(), version: host.version, game: game ? {
       id: game.id, slug: game.slug, address: host.address(game), state: game.state,
       plan: game.plan, billingStatus: game.billing_status, hasSubscription: Boolean(game.customer_id),
       paymentProvider: game.payment_provider,
@@ -141,6 +149,8 @@ export function gameRoutes(db, env) {
     const plan = req.body?.plan || 'free';
     if (!Object.hasOwn(plans, plan)) return res.status(400).json({ error: 'Invalid hosting plan.' });
     if (plan !== 'free' && !billing.ready) return res.status(503).json({ error: 'Payments are not configured.' });
+    // No await between this check and the INSERT below, so two requests cannot both take the last place.
+    if (available()[plan] <= 0) return res.status(409).json({ error: 'Няма свободни места за този план. Избери друг план.' });
     if (db.prepare('SELECT 1 FROM games WHERE slug = ?').get(slug)) return res.status(409).json({ error: 'Това име вече е заето.' });
     const used = new Set(db.prepare('SELECT port FROM games').all().map(({ port }) => port));
     let port = first;

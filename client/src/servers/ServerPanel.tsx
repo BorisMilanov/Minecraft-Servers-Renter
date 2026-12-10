@@ -10,6 +10,8 @@ type Dashboard = {
   version: string;
   billingReady: boolean;
   plans: Record<string, Plan>;
+  /** Free places left per plan. */
+  available?: Record<string, number>;
   checkoutUrl?: string;
   game: { id: string; slug: string; address: string; state: 'provisioning' | 'started' | 'failed' | 'checkout' | 'suspended' | 'deleting'; canManageWhitelist: boolean; plan: string; hasSubscription: boolean; paymentProvider: string } | null;
 };
@@ -41,7 +43,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
   const [gameId] = useState(() => creating ? 'new' : new URLSearchParams(window.location.search).get('gameId') || '');
   const [plan, setPlan] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('plan') || 'free';
-    return ['free', 'paper2', 'paper4', 'paper8'].includes(requested) ? requested : 'free';
+    return ['free', 'paper3', 'paper5', 'paper7'].includes(requested) ? requested : 'free';
   });
   const [deleting, setDeleting] = useState(false);
   const [confirmName, setConfirmName] = useState('');
@@ -110,7 +112,9 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
 
   if (creating) {
     const look = lookFor(plan);
-    const blocked = pending || !!connectionError || !data?.enabled || (plan !== 'free' && !data.billingReady);
+    const left = (id: string) => data?.available?.[id];
+    const soldOut = left(plan) === 0;
+    const blocked = pending || !!connectionError || !data?.enabled || soldOut || (plan !== 'free' && !data.billingReady);
     return <div className="page create-page">
       <header className="page-heading">
         <div>
@@ -126,13 +130,18 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
             <div className="plan-options">
               {Object.entries(plans).map(([id, item]) => {
                 const option = lookFor(id);
-                return <label className={`plan-option plan-${option.block}`} key={id}>
-                  <input type="radio" name="plan" value={id} checked={plan === id} onChange={() => setPlan(id)} />
+                const places = left(id);
+                const full = places === 0;
+                return <label className={`plan-option plan-${option.block}${full ? ' plan-option-full' : ''}`} key={id}>
+                  <input type="radio" name="plan" value={id} checked={plan === id} disabled={full && plan !== id} onChange={() => setPlan(id)} />
                   <BlockArt kind={option.block} className="plan-option-block" />
                   <span className="plan-option-text">
                     <strong>{t(option.name)}</strong>
                     <span>{item.ram} GB RAM · {item.players} {t("играчи")}</span>
                     <span className="plan-option-price">{item.cents === 0 ? t("Безплатно") : `${euros(item.cents)} / ${t("месец")}`}</span>
+                    {places !== undefined && <span className="plan-option-places">
+                      {full ? t("Няма свободни места") : `${t("Свободни места")}: ${places} / ${item.slots}`}
+                    </span>}
                   </span>
                   <span className="plan-option-check" aria-hidden="true"><PixelIcon name="check" /></span>
                   {plan === id && <span className="visually-hidden">{t("Избран")}</span>}
@@ -172,6 +181,7 @@ export function ServerPanel({ creating = false }: { creating?: boolean }) {
           <button className="button button-large summary-submit" form="create-server" disabled={blocked}>
             {pending ? t("Изпращане…") : !data ? t("Проверяваме дали хостингът е достъпен…") : plan === 'free' ? t("Създай сървър") : `${t("Продължи към Stripe")} · ${monthlyPrice}`}
           </button>
+          {soldOut && <p className="notice" role="status">{t("Няма свободни места за този план. Избери друг план.")}</p>}
           {data && plan !== 'free' && !data.billingReady && <p className="notice" role="status">{t("Stripe плащанията още не са конфигурирани от администратора.")}</p>}
           {data && !data.enabled && <p className="notice" role="status">{t("Създаването ще е достъпно, когато администраторът активира хостинга на Debian.")}</p>}
           {!data && !error && <p className="hint" role="status">{t("Проверяваме дали хостингът е достъпен…")}</p>}
